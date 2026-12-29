@@ -13,3 +13,8 @@ timestamp,git_sha,model,effort,passed,total,pass_rate,input_tokens,output_tokens
 20261229T191300Z,bd9f65a,claude-opus-5-5,medium,16,17,0.941,9956,7206,0.2079,False
 20261229T191444Z,bd9f65a,claude-opus-5-5,medium,1,1,1.000,1043,401,0.0146,False
 20261229T202910Z,bc267e3,claude-opus-5-5,medium,21,21,1.000,15798,10359,0.3200,False
+20261229T203143Z,7efb71c,claude-sonnet-5-5,medium,19,21,0.905,14417,8464,0.1531,False
+20261229T203325Z,7efb71c,claude-sonnet-5-5,medium,1,1,1.000,426,284,0.0053,False
+20261229T203331Z,7efb71c,claude-haiku-5-5,medium,21,21,1.000,15665,10956,0.0090,False
+20261229T203453Z,7efb71c,claude-haiku-5-5,medium,60,63,0.952,47049,31857,0.0251,True
+20261229T203922Z,7efb71c,claude-opus-5-5,medium,21,21,1.000,14794,10171,0.3114,True
