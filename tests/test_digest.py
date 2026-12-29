@@ -1,4 +1,4 @@
-﻿"""Ticket 48: the StoryLab morning digest and its delivery to Telegram (Telegram is faked: no network)."""
+"""Ticket 48: the StoryLab morning digest and its delivery to Telegram (Telegram is faked: no network)."""
 from __future__ import annotations
 
 import tempfile

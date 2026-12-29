@@ -22,10 +22,10 @@ def test_login_required_and_wrong_password(client):
 
 def test_chat_streams_text_and_saves_once(client, db, logged_in, fake):
     fake.turns.append([
-        ModelEvent(type="text", text="Challah sold best "),
-        ModelEvent(type="text", text="last week: 312 units."),
+        ModelEvent(type="text", text="Video brought in most "),
+        ModelEvent(type="text", text="last week: 3 projects."),
         ModelEvent(type="stop", stop_reason="end_turn", usage=Usage(120, 18),
-                   content=[{"type": "text", "text": "Challah sold best last week: 312 units."}]),
+                   content=[{"type": "text", "text": "Video brought in most last week: 3 projects."}]),
     ])
     r = client.post("/api/chat", json={"message": "What sold best last week?"})
     assert r.status_code == 200
@@ -33,11 +33,11 @@ def test_chat_streams_text_and_saves_once(client, db, logged_in, fake):
     events = read_sse(r)
     kinds = [e["type"] for e in events]
     assert kinds[0] == "meta" and kinds[-1] == "done"
-    assert "".join(e["text"] for e in events if e["type"] == "text") == "Challah sold best last week: 312 units."
+    assert "".join(e["text"] for e in events if e["type"] == "text") == "Video brought in most last week: 3 projects."
     conv_id = events[0]["conversation_id"]
     msgs = db.query(Message).filter_by(conversation_id=conv_id).order_by(Message.id).all()
     assert [m.role for m in msgs] == ["user", "assistant"]
-    assert msgs[1].content == "Challah sold best last week: 312 units."
+    assert msgs[1].content == "Video brought in most last week: 3 projects."
     run = db.query(Run).filter_by(conversation_id=conv_id).one()
     assert run.status == "ok" and run.input_tokens == 120 and run.output_tokens == 18
     assert events[-1]["cost_usd"] == 0.0  # fake model has no price table
@@ -121,7 +121,7 @@ def test_image_message_carries_a_reference(client, db, logged_in, fake):
 
 
 def test_system_prompt_names_the_real_packages_cities_and_dates(client, db):
-    # Bakery issue #3: unnamed, the model made a branch up ("Haifa") for its examples.
+    # Issue #3: unnamed, the model made a branch up ("Haifa") for its examples.
     # Ticket 45: the StoryLab prompt names every package, city and source from the data.
     text = agent_module.build_system(db)[0]["text"]
     for name in ("הפקת פרסומת", "קמפיין פרסום גדול", "סרטון קצר לרשת", "חיפה", "משרד פרסום"):
@@ -146,7 +146,7 @@ def test_startup_prints_the_seed_report(client, capsys):
     capsys.readouterr()
     with TestClient(app):
         pass
-    assert ("seed report: schema_version: 2, suppliers_seeded: 0, sales_seeded: 0, packages_seeded: 0, "
+    assert ("seed report: schema_version: 3, packages_seeded: 0, "
             "projects_seeded: 0") in capsys.readouterr().out
 
 

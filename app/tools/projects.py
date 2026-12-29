@@ -1,6 +1,6 @@
 """projects_query: a structured, read-only view of StoryLab's projects (ticket 42).
 
-Same least-access rule as the bakery's sales tool: the model does not write
+Least access: the model does not write
 SQL. It picks a metric, a grouping and filters; the backend builds the query,
 and the tool cannot read or change anything but the projects table.
 """

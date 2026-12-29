@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, inspect, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -29,7 +29,8 @@ def fresh_engine():
 
 def test_seed_counts_match_the_files(fresh_engine):
     report = init_db(bind=fresh_engine)
-    assert report["schema_version"] == 2
+    assert report["schema_version"] == 3
+    assert set(report) == {"schema_version", "packages_seeded", "projects_seeded"}
     assert report["packages_seeded"] == _csv_rows("packages.csv") == 8
     assert report["projects_seeded"] == _csv_rows("projects.csv")
     with Session(fresh_engine) as db:
@@ -43,7 +44,7 @@ def test_second_start_seeds_nothing(fresh_engine):
     assert again["packages_seeded"] == 0 and again["projects_seeded"] == 0
     with Session(fresh_engine) as db:
         assert db.scalar(select(func.count()).select_from(Package)) == 8
-        assert db.get(SchemaVersion, 2) is not None
+        assert db.get(SchemaVersion, 3) is not None
 
 
 def test_seeded_values_are_typed(fresh_engine):
@@ -63,3 +64,14 @@ def test_one_lead_per_image(fresh_engine):
         db.add(Lead(contact_name="דנה (דמה)", source_ref="img_abc123"))
         with pytest.raises(IntegrityError):
             db.commit()
+
+
+def test_old_template_tables_are_dropped(fresh_engine):
+    """Ticket 56: a database from before version 3 loses the template's tables at the next start."""
+    with fresh_engine.begin() as conn:
+        for name in ("invoices", "sales", "suppliers"):
+            conn.execute(text(f"CREATE TABLE {name} (id INTEGER PRIMARY KEY)"))
+    init_db(bind=fresh_engine)
+    tables = set(inspect(fresh_engine).get_table_names())
+    assert not tables & {"invoices", "sales", "suppliers"}
+    assert {"projects", "packages", "leads", "runs"} <= tables

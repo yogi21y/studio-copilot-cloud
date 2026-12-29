@@ -3,7 +3,7 @@ leads panel.
 
 Found 2026-12-21: a wrong password said "Please sign in."; two of the three example questions asked
 about dates after the data ends and were not buttons; each tool call showed two chips, one of them raw
-JSON; the invoices panel wrapped dates, dropped the currency symbol and did not refresh while open.
+JSON; the side panel wrapped dates, dropped the currency symbol and did not refresh while open.
 """
 import re
 from datetime import date
