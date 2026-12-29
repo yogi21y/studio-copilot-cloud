@@ -64,6 +64,21 @@ def _request(headers: dict, host: str = "10.0.0.1") -> Request:
     return Request({"type": "http", "headers": raw, "client": (host, 1234)})
 
 
+def test_railway_caller_is_blocked_although_x_forwarded_for_changes(client):
+    # Issue 35: in the cloud the last X-Forwarded-For entry changed on every request, so the count
+    # never reached six. Railway's X-Real-IP stays the caller's address, and the limit now follows it.
+    for i in range(5):
+        r = client.post("/api/login", json=BAD, headers={"X-Real-IP": "203.0.113.20", "X-Forwarded-For": f"10.9.0.{i}"})
+        assert r.status_code == 401
+    r = client.post("/api/login", json=BAD, headers={"X-Real-IP": "203.0.113.20", "X-Forwarded-For": "10.9.0.99"})
+    assert r.status_code == 429
+
+
+def test_x_real_ip_wins_over_x_forwarded_for():
+    assert client_ip(_request({"X-Real-IP": "203.0.113.21", "X-Forwarded-For": "6.6.6.6, 10.9.0.7"})) == "203.0.113.21"
+    assert client_ip(_request({"X-Real-IP": "  "})) == "10.0.0.1"
+
+
 def test_address_comes_from_the_proxy_entry_of_x_forwarded_for():
     # A caller may send its own X-Forwarded-For; the proxy appends the real address at the end.
     assert client_ip(_request({"X-Forwarded-For": "6.6.6.6, 203.0.113.50"})) == "203.0.113.50"
