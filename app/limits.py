@@ -46,6 +46,55 @@ def check_daily_cap(db: Session) -> None:
         raise HTTPException(402, f"Today's budget (${settings.daily_cap_usd:.2f}) is used up. Back tomorrow.")
 
 
+class LoginLimiter:
+    """Failed sign-ins per address per minute (ticket 46, spec.md: 5 failures a minute).
+
+    Kept in memory: the app runs as one process, and a restart forgetting the count is harmless.
+    The clock is injectable so tests do not sleep.
+    """
+
+    def __init__(self, max_failures: int = 5, window_seconds: int = 60, clock=None):
+        self.max_failures = max_failures
+        self.window = window_seconds
+        self.clock = clock or (lambda: datetime.now(timezone.utc).timestamp())
+        self._failures: dict[str, list[float]] = {}
+
+    def _recent(self, ip: str) -> list[float]:
+        cutoff = self.clock() - self.window
+        recent = [t for t in self._failures.get(ip, []) if t > cutoff]
+        if recent:
+            self._failures[ip] = recent
+        else:
+            self._failures.pop(ip, None)
+        return recent
+
+    def check(self, ip: str) -> None:
+        recent = self._recent(ip)
+        if len(recent) >= self.max_failures:
+            wait = max(1, int(recent[0] + self.window - self.clock()) + 1)
+            raise HTTPException(429, f"יותר מדי ניסיונות כניסה שגויים. נסו שוב בעוד {wait} שניות.",
+                                headers={"Retry-After": str(wait)})
+
+    def failed(self, ip: str) -> None:
+        self._failures.setdefault(ip, []).append(self.clock())
+
+    def reset(self) -> None:
+        self._failures.clear()
+
+
+login_limiter = LoginLimiter()
+
+
+def client_ip(request) -> str:
+    """The caller's address. Behind Railway's proxy it is the last X-Forwarded-For entry, the one the
+    proxy added; earlier entries come from the caller and could be made up to dodge the limit."""
+    forwarded = request.headers.get("x-forwarded-for", "")
+    parts = [p.strip() for p in forwarded.split(",") if p.strip()]
+    if parts:
+        return parts[-1]
+    return request.client.host if request.client else "unknown"
+
+
 def check_upload_size(data_b64: str | None) -> None:
     if not data_b64:
         return
