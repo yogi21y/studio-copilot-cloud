@@ -1,84 +1,103 @@
-# architecture.md — Bakery Copilot
+# ארכיטקטורה: StoryLab Copilot
 
-The drawing, where each box runs, the limits, and every decision with its reason. Keep it current in the same commit as the change.
+השרטוט, איפה כל חלק רץ, המגבלות, וכל החלטה עם הסיבה שלה. מעדכנים את הקובץ באותה שמירה (commit) שבה ההחלטה משתנה.
 
-## Components
+## רכיבים
 
 ```
  Browser (UI)            Backend (FastAPI, one service)              Anthropic
  static/index.html  --->  /api/chat  --> agent loop --------------->  Claude API
  app.js, styles.css <---  SSE stream <-- text + tool events          (model, per token)
-                             |        \
-                             |         tools: sales_query · lookup_supplier · log_invoice
+ /admin (stats)              |        \
+                             |         tools: projects_query · lookup_package · log_lead
                              v
-                          Postgres (Railway plugin)  <---  cron service: python -m app.digest (07:30)
-                          users · conversations · messages · runs · invoices · suppliers · sales
+                          Postgres (Railway)  <---  cron service: python -m app.digest (07:30)
+                          users · conversations · messages · runs · leads · packages · projects
+                                                     |
+                                                     +--> Telegram Bot API (sendMessage)
 ```
 
-Four layers, one external dependency. Everything on the left and in the middle is ours and runs on Railway; the model is rented per token.
+ארבע שכבות ושני שירותים חיצוניים: המודל של Anthropic, שמשלמים עליו לפי טוקנים, והבוט בטלגרם, שהוא חינמי. כל השאר שלנו, ורץ בריילווי.
 
-## Flows
+## זרימות
 
-- **Chat turn.** UI posts `{conversation_id, message, image?}` → auth cookie checked → three limits checked → user message saved → system prompt (with today's date, the data range and the branch names, all read from the data) + last 20 messages + current message → model stream. Text deltas are forwarded to the UI as they arrive. If the model asks for a tool, the backend runs it, appends the result, and calls the model again (max 6 rounds). At the end: one assistant message, one `runs` row with tokens and cost. A dropped connection saves no partial assistant message; the run is marked `aborted`.
-- **Invoice.** The image travels inside the same turn as a content block plus an `image reference` string. The model calls `lookup_supplier`, then `log_invoice` with `source_ref` = that reference. The tool, not the prompt, enforces: duplicate → existing row; unreadable amount → `needs_a_look`; over ₪5,000 → `flagged`.
-- **Digest.** The cron service runs `app/digest.py`: reads yesterday's invoices and runs, prints six lines, POSTs them to `DIGEST_WEBHOOK_URL` if set. `POST /internal/digest` with `X-Cron-Secret` does the same by hand.
+- **תור בצ'אט.** המסך שולח שיחה, הודעה ותמונה אם יש. השרת בודק את עוגיית הכניסה ואת שלוש המגבלות, שומר את הודעת המשתמש, ושולח למודל את ההנחיות, 20 ההודעות האחרונות וההודעה הנוכחית. ההנחיות כוללות את התאריך של היום, טווח התאריכים של הנתונים ושמות החבילות, וכולם נקראים מהנתונים. הטקסט מועבר למסך תוך כדי שהוא נכתב. אם המודל מבקש כלי, השרת מריץ אותו, מוסיף את התוצאה וקורא שוב למודל, עד 6 סבבים. בסוף נשמרות הודעת תשובה אחת ורשומת ריצה אחת, עם טוקנים ועלות.
+- **פנייה מצילום מסך.** התמונה עוברת באותו תור, יחד עם מזהה תמונה. המודל קורא את הפנייה, קורא לכלי חיפוש החבילות (lookup_package) כדי לזהות את השירות, ואחר כך לכלי רישום הפנייה (log_lead) עם מזהה התמונה. הכללים נאכפים בקוד של הכלי, ולא בהנחיות: מזהה תמונה שכבר נרשם, או טלפון של פנייה שעדיין פתוחה, מחזירים את השורה הקיימת. טלפון לא קריא מסמן צריך בדיקה. תקציב של 20,000 ₪ ומעלה, הפקת פרסומת או קמפיין, או מקור שהוא משרד פרסום, מסמנים חמה, עם תאריך חזרה של היום. פנייה רגילה מקבלת תאריך חזרה של יום העבודה הבא.
+- **סיכום בוקר.** שירות מתוזמן מריץ את app/digest.py. הוא קורא את הפרויקטים של היום, את מועדי המסירה הקרובים, את הפניות ואת הריצות, ושולח את הסיכום לטלגרם, אם מוגדרים מפתח הבוט ומזהה הצ'אט. אפשר להפעיל את אותו דבר ידנית, עם סוד המשימה המתוזמנת (CRON_SECRET).
 
-## Storage
+## אחסון
 
-Postgres on Railway (`DATABASE_URL` from the plugin); SQLite locally and in tests. Tables and their keys:
+פוסטגרס (Postgres) בריילווי, ו-SQLite במחשב ובבדיקות.
 
-| Table | Key | Notes |
+| טבלה | מפתח | הערות |
 |---|---|---|
-| users | name (unique) | typed at login; no passwords per user |
-| conversations | id | belongs to one user; title = first message |
-| messages | id | role, text only; `has_image` flag; image bytes are never stored |
-| runs | id | one per model turn: tokens, cost_usd, tool_calls, status, duration |
-| invoices | `source_ref` (unique) · (supplier, invoice_number) | the dedup keys; status logged / needs_a_look; flagged |
-| suppliers | id | seeded from data/suppliers.csv |
-| sales | id | seeded from data/bakery_sales.csv; read-only through `sales_query` |
-| schema_version | version | 1; created with `create_all` at start |
+| users | שם, ייחודי | מוקלד בכניסה, אין סיסמה לכל משתמש |
+| conversations | מזהה | שייכת למשתמש אחד, והכותרת היא ההודעה הראשונה |
+| messages | מזהה | טקסט בלבד, עם סימון שהייתה תמונה. התמונה עצמה לא נשמרת |
+| runs | מזהה | אחת לכל תור של המודל: טוקנים, עלות, כלים, מצב ומשך |
+| leads | מזהה התמונה, ייחודי, וגם טלפון של פנייה פתוחה | מפתחות למניעת כפילות. מצב חדשה או צריך בדיקה, סימון חמה, ותאריך חזרה |
+| packages | מזהה | נטענת מ-data/packages.csv |
+| projects | מזהה | נטענת מ-data/projects.csv, שנוצר בסקריפט. לקריאה בלבד, דרך כלי שאילתת הפרויקטים |
+| schema_version | גרסה | 2 |
 
-## Model
+## מודל
 
-`claude-opus-5-5`, effort `medium`, max 2,048 output tokens, adaptive thinking (the model's default). Server-side fallbacks on (`fallbacks: "default"`), so a safety refusal on the primary model is retried on a substitute before we show the user anything. System prompt cached (`cache_control`), tools first and stable so the prefix stays cacheable. Change the model or effort in Variables, not in code; run the evals after.
+אופוס (claude-opus-5-5), מאמץ בינוני (medium), עד 2,048 טוקנים בתשובה, וחשיבה אדפטיבית, שהיא ברירת המחדל. מודלים חלופיים בצד השרת פעילים (fallbacks), כך שאם המודל הראשי מסרב מטעמי בטיחות, הבקשה עוברת למודל אחר לפני שהמשתמש רואה משהו. ההנחיות נשמרות במטמון (cache_control), והכלים באים ראשונים ולא משתנים, כדי שתחילת הבקשה תישאר במטמון. את המודל ואת המאמץ מחליפים במשתנים, לא בקוד, ומריצים את ההערכות אחרי כל שינוי.
 
-## Limits
+## מגבלות
 
-| Layer | Number | Where enforced |
+| שכבה | המספר | איפה נאכף |
 |---|---|---|
-| Users → us | 30 messages per user per hour; images ≤ 5 MB | `app/limits.py`, before the model is called |
-| Us → model | SDK retries with backoff on 429/529 (2 retries) | Anthropic SDK client |
-| Us → wallet | $3.00 per local day across the app | `app/limits.py` from the `runs` table |
-| Tool loop | max 6 model rounds per turn; tool results truncated at 12,000 chars | `app/agent.py` |
+| משתמשים אלינו | 30 הודעות למשתמש בשעה. תמונה עד 5 מגה בייט | app/limits.py, לפני הפנייה למודל |
+| כניסה | 5 ניסיונות כושלים בדקה מאותה כתובת. הכתובת נלקחת מהכותרת שריילווי מוסיף (X-Forwarded-For) | app/limits.py, בנתיב הכניסה |
+| אנחנו אל המודל | ניסיון חוזר עם המתנה בשגיאות עומס (429 ו-529), עד 2 פעמים | הספרייה של Anthropic |
+| אנחנו אל הארנק | 2 דולר ביום, לכל האפליקציה, לפי שעון ישראל | app/limits.py, מטבלת הריצות |
+| לולאת הכלים | עד 6 סבבים לתור. תוצאת כלי נחתכת אחרי 12,000 תווים | app/agent.py |
 
-## Hosting
+## אירוח
 
-One Railway project, three things in it: the **web service**, built by Railway's default Railpack builder straight from `requirements.txt` with the Python version in `.python-version` (no Dockerfile), the **Postgres plugin**, and the **digest cron service** from the same repo (start command `python -m app.digest`, schedule `30 4 * * *`; Railway cron is UTC, so that is 07:30 Israel in summer and 06:30 in winter). All three are described in one file, `.railway/railway.ts` (Railway's Infrastructure as Code): start commands, the `/health` check, restart policies and the cron schedule. Railway does not read that file at deploy time; `railway config plan` shows the drift between the file and the project, and `railway config apply` applies it. The file does not manage variables: secrets live only in the Variables tab. The npm package under `.railway/` exists only so the CLI can evaluate the file, and it stays out of the repo root so Railpack keeps seeing a Python project. Deploy on push to `main`. Expected hosting cost: $4 to $6 a month (see README); the model bill is separate.
+פרויקט אחד בריילווי, באזור אמסטרדם (EU West, europe-west4-drams3a), ובו שלושה חלקים:
 
-## Secrets
+1. **שירות האתר**, שנבנה בבונה ברירת המחדל של ריילווי (Railpack) מ-requirements.txt ומגרסת הפייתון שב-.python-version.
+2. **מסד הנתונים פוסטגרס.**
+3. **שירות סיכום הבוקר**, מאותו ריפו, בלוח זמנים 30 4 * * *. השעון של ריילווי הוא UTC, ולכן זה 06:30 בחורף ו-07:30 בקיץ.
 
-`ANTHROPIC_API_KEY`, `APP_PASSWORD`, `APP_SECRET`, `DATABASE_URL`, `CRON_SECRET`, `DIGEST_WEBHOOK_URL`. Locally in `.env` (gitignored); on Railway in the service's Variables tab, shared with the cron service through a reference variable. `.env.example` lists the names with no values. The grep test in practice.md must come back empty on every commit.
+שלושתם מתוארים בקובץ אחד, .railway/railway.ts. ריילווי לא קורא אותו בזמן הפריסה: הפקודה railway config plan מראה את ההבדל בין הקובץ לפרויקט, והפקודה railway config apply מחילה אותו. הסודות לא נמצאים בקובץ, רק במשתנים. פריסה בכל דחיפה לענף הראשי. עלות האירוח הצפויה: 4 עד 6 דולר בחודש. המודל מחויב בנפרד.
 
-## Observability
+## סודות
 
-- Railway logs per service (requests, errors, startup seed report).
-- `runs` table: every model turn with status (`ok`, `refusal`, `error`, `aborted`), tokens and cost. The digest reads it.
-- `GET /api/stats`: spend today vs cap, messages this hour.
-- `evals/history.csv`: pass rate per run, per git sha, with tokens and cost.
+ANTHROPIC_API_KEY, APP_PASSWORD, APP_SECRET, DATABASE_URL, CRON_SECRET, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID. במחשב הם בקובץ .env, שמוחרג מגיט. בריילווי הם במשתנים של השירות, ושירות סיכום הבוקר מקבל אותם דרך משתני הפניה. הקובץ .env.example מפרט את השמות בלי ערכים. בדיקת החיפוש שבקובץ practice.md חייבת לחזור ריקה בכל שמירה.
 
-## Decisions
+## מעקב
 
-| Date | Decision | Reason | Would change it if |
+- היומנים של ריילווי לכל שירות: בקשות, שגיאות ודוח הטעינה הראשונית.
+- טבלת הריצות: כל תור של המודל, עם מצב (ok, refusal, error, aborted), טוקנים ועלות. סיכום הבוקר ומסך הניהול קוראים ממנה.
+- מסך הניהול (/admin): הוצאה היום מול התקרה, הודעות השבוע, וריצות שנכשלו.
+- בדיקת תקינות מתוזמנת בגיטהאב אקשנס (GitHub Actions), שפונה לכתובת /health כל כמה דקות.
+- evals/history.csv: אחוז ההצלחה בכל הרצה של ההערכות, לפי גרסה, עם טוקנים ועלות.
+
+## החלטות
+
+ההחלטות של הפרויקט המקורי, Bakery Copilot, נשארות בתוקף, חוץ ממה שהוחלף בטבלה הזאת.
+
+| תאריך | החלטה | למה | מה ישנה אותה |
 |---|---|---|---|
-| 2026-10-17 | One service serves UI and API | Ten users; a CDN or a second service is cost and a second deploy for nothing | Traffic from the public web, or a separate frontend team |
-| 2026-10-17 | Postgres over Airtable | Chat history grows fast; Airtable's record cap and rate limit would be hit within weeks | Non-developers must edit rows by hand daily |
-| 2026-10-17 | Structured `sales_query` tool, no SQL from the model | Least access: the model cannot read or change anything but sales; testable | A genuine need for ad-hoc analysis the parameters cannot express |
-| 2026-10-17 | Images not stored | Cheaper, smaller database, fewer privacy questions; the row is the record | A requirement to show the original invoice later |
-| 2026-10-17 | Shared password + typed name, not accounts | One business, ten people, no admin; per-user limits still work | A second client, or a client who wants per-person access control |
-| 2026-10-17 | `create_all` + schema_version, no migration tool yet | Schema v1 has no history to migrate; keep the dependency list short | The first schema change after production data exists → add Alembic |
-| 2026-10-17 | Digest as a Railway cron service, not an external pinger | Same repo, same variables, runs for seconds, costs cents | Railway removes cron, or the digest needs to run in several regions |
-| 2026-10-27 | Railpack build, no Dockerfile | The Dockerfile only pinned Python and ran pip; Railway's default builder does the same from `requirements.txt` and `.python-version`, one file less to keep current | A system package (apt) or a multi-stage build is needed, or Railway drops Railpack |
-| 2026-10-27 | Infrastructure as Code (`.railway/railway.ts`) instead of `railway.json` | Railway deprecated config-as-code files (they stop working on 2026-12-01); one IaC file describes both services, so the cron service needs no config path of its own | Railway changes the IaC format again, or a setting the DSL cannot express |
-| 2026-11-04 | Chat history is resent as text only; the system prompt says earlier replies were tool-checked and must not be re-checked or retracted unasked | The first live chats showed the model, seeing its old figures without the tool calls behind them, re-running tools on unrelated turns and telling users their searches "never ran" (issue #2). A prompt rule fixes it with no schema change | The eval `no_recheck_after_off_topic` regresses → store a compact tool trace per message and replay it (a schema change, so add Alembic first) |
-| 2026-12-21 | Browser tests (Playwright, headless Chromium) inside `pytest`, against a live server with the fake model; Playwright only in `requirements-dev.txt` | A browser walkthrough found layout, right-to-left and phone bugs (issues #12 to #16) that API tests cannot see; a dev-only file keeps the Railway image unchanged. CI requires the tests to run; locally they skip without a browser | The UI tests get slow or flaky enough to block PRs → move them to their own CI job |
-| 2026-10-28 | Public repository, history restarted as one commit | No secrets live in the code (they are in Variables) and the dataset is mock data; a fresh history keeps the owner's personal email out, and the old private repo is kept as `bakery-copilot-archive` | Real client data or client-specific configuration has to be committed |
+| 2026-10-17 | שירות אחד מגיש גם את המסך וגם את הממשק | חמישה משתמשים. שירות נוסף הוא עלות ופריסה נוספת, בלי צורך | תנועה מהאינטרנט הפתוח, או צוות נפרד למסך |
+| 2026-10-17 | כלי שאילתה מובנה, בלי SQL מהמודל | הרשאה מינימלית: המודל לא יכול לקרוא או לשנות שום דבר מעבר לפרויקטים, ואפשר לבדוק את זה | צורך אמיתי בניתוח חופשי שהפרמטרים לא מכסים |
+| 2026-10-17 | התמונות לא נשמרות | זול יותר, מסד נתונים קטן יותר ופחות שאלות פרטיות. השורה היא הרשומה | דרישה להציג אחר כך את צילום המסך המקורי |
+| 2026-10-17 | סיסמה משותפת ושם מוקלד, בלי חשבונות | עסק אחד וחמישה אנשים. המגבלות לכל משתמש עדיין עובדות | לקוח שני, או צורך בהרשאות לכל אדם |
+| 2026-10-17 | פוסטגרס ולא אירטייבל (Airtable) | היסטוריית השיחות גדלה מהר, ומגבלות הרשומות והקצב של אירטייבל היו נחצות תוך שבועות | אנשים שלא מפתחים צריכים לערוך שורות ביד כל יום |
+| 2026-10-17 | יצירת טבלאות בהפעלה ומספר גרסה, בלי כלי מיגרציות | אין עדיין נתוני אמת שצריך להעביר. בסטורילאב הסכמה משתנה לגרסה 2 לפני שיש נתונים בענן | השינוי הראשון בסכמה אחרי שיש נתוני אמת: מוסיפים כלי מיגרציות (Alembic) |
+| 2026-10-17 | סיכום הבוקר כשירות מתוזמן בריילווי | אותו ריפו ואותם משתנים, רץ שניות ועולה סנטים | ריילווי מסיר את התזמון |
+| 2026-10-27 | הגדרות תשתית בקוד (.railway/railway.ts) ובנייה בלי Dockerfile | קובץ אחד מתאר את שני השירותים | ריילווי משנה את הפורמט |
+| 2026-11-04 | ההיסטוריה נשלחת כטקסט בלבד, וההנחיות אומרות שתשובות קודמות נבדקו בכלים | במקור המודל הריץ שוב כלים על תשובות ישנות וטען שחיפושים לא קרו. כלל בהנחיות פתר את זה בלי לשנות את הסכמה | ההערכה no_recheck_after_off_topic נכשלת |
+| 2026-12-21 | בדיקות דפדפן (Playwright) בתוך pytest, מול שרת חי עם מודל מזויף | הן מוצאות באגים של פריסה, כיוון מימין לשמאל ותצוגה בטלפון שבדיקות הממשק לא רואות | הבדיקות נהיות איטיות או לא יציבות |
+| 2026-12-29 | העסק הוא סטורילאב, סטודיו לתוכן ולפרסום לעסקים, ולא סטודיו לחתונות כמו במטלה 8 | התחום מבוסס על הניסיון של יוגב כצלם טלוויזיה, ולכן הנתונים והשאלות מציאותיים יותר. המבנה ממטלה 8 נשאר: פניות, חבילות, מעקב וכללי סירוב | מעבר לעסק אמיתי עם נתונים אמיתיים |
+| 2026-12-29 | רישום פנייה מצילום מסך, במקום רישום חשבונית מתמונה | עסקים פונים לסטודיו בוואטסאפ ובלינקדאין. זה אותו מנגנון של קריאת תמונה, מופנה לבעיה אמיתית של העסק | אם רוב הפניות יגיעו מטופס באתר, עדיף לקלוט אותן ישירות |
+| 2026-12-29 | כפילות לפי מזהה התמונה, וגם לפי טלפון של פנייה פתוחה | לקוח ששולח שוב, או צילום מסך אחר של אותה שיחה, לא נספרים פעמיים | צורך לנהל כמה פניות פתוחות במקביל מאותו לקוח |
+| 2026-12-29 | פנייה חמה: 20,000 ₪ ומעלה, הפקה או קמפיין, או משרד פרסום | אלה העבודות ששוות הכי הרבה, ומשרדי פרסום מעבירים עבודות חוזרות | נתונים אמיתיים על שיעורי הסגירה |
+| 2026-12-29 | אזור אמסטרדם | הכי קרוב לישראל, באותו מחיר. מעבר אזור אחרי שיש נתונים מחייב העתקה | משתמשים ממקום אחר |
+| 2026-12-29 | תקרה של 2 דולר ביום | התקרה משותפת לכל המשתמשים. דולר אחד עלול להיגמר בבדיקות שלנו לפני שהמנחה בודק | נתוני שימוש אמיתיים אחרי שבוע |
+| 2026-12-29 | הגבלה על ניסיונות כניסה | הסיסמה היא ההגנה היחידה על המפתח, ובמקור אין הגבלה על ניחושים | מעבר לחשבונות עם אימות דו שלבי |
+| 2026-12-29 | סיכום הבוקר לטלגרם, עם תמיכה מפורשת בקוד | חינמי ומוקם בדקות. במקור הקוד שולח רק טקסט בפורמט של סלאק, וטלגרם צריכה גם מזהה צ'אט | בעסק אמיתי בישראל: וואטסאפ, דרך הממשק העסקי של מטא |
+| 2026-12-29 | ריפו ציבורי חדש, עם ההיסטוריה של המקור | המנחה בודק כמה הפרויקט שונה מהמקור, וההיסטוריה מראה כל שינוי. אין סודות בקוד, והנתונים מדומים | נתוני לקוחות אמיתיים |
