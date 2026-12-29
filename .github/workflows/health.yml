@@ -1,0 +1,42 @@
+# Ticket 53: is the cloud app up? Every 15 minutes GitHub asks /health and the run fails unless it
+# answers 200 with "status": "ok". A failed scheduled run emails the repo owner, which is the alert.
+#
+# The address lives in the repository variable HEALTH_URL (Settings > Secrets and variables >
+# Actions > Variables), for example https://web-production-xxxx.up.railway.app, without /health.
+# Until it is set, the run only says so and passes, so the schedule does not fail before the deploy.
+name: health
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"  # GitHub may start scheduled runs a few minutes late
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  health:
+    name: GET /health
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HEALTH_URL: ${{ vars.HEALTH_URL }}
+    steps:
+      - name: not configured yet
+        if: env.HEALTH_URL == ''
+        run: echo "::notice::HEALTH_URL is not set; nothing to check yet."
+      - name: check
+        if: env.HEALTH_URL != ''
+        run: |
+          url="${HEALTH_URL%/}/health"
+          # Two tries a minute apart, so one slow start or a redeploy in progress is not an alert.
+          for attempt in 1 2; do
+            code=$(curl -s -o body.json -w '%{http_code}' --max-time 30 "$url") || code=000
+            if [ "$code" = "200" ] && grep -q '"status":"ok"' body.json; then
+              echo "200 OK: $(cat body.json)"
+              exit 0
+            fi
+            echo "attempt $attempt: HTTP $code $(cat body.json 2>/dev/null)"
+            [ "$attempt" = "1" ] && sleep 60
+          done
+          echo "::error::$url did not answer 200 with status ok"
+          exit 1
