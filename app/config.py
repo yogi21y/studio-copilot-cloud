@@ -73,6 +73,8 @@ class Settings:
     max_upload_mb: int
     cron_secret: str | None
     digest_webhook_url: str | None
+    telegram_bot_token: str | None
+    telegram_chat_id: str | None
     timezone: str
     model_provider: str  # "anthropic" | "fake"
     session_hours: int
@@ -122,6 +124,8 @@ def load_settings() -> Settings:
         max_upload_mb=int(_env("MAX_UPLOAD_MB", "5")),
         cron_secret=_env("CRON_SECRET"),
         digest_webhook_url=_env("DIGEST_WEBHOOK_URL"),
+        telegram_bot_token=_env("TELEGRAM_BOT_TOKEN"),
+        telegram_chat_id=_env("TELEGRAM_CHAT_ID"),
         timezone=_env("TIMEZONE", "Asia/Jerusalem"),
         model_provider=provider,
         session_hours=int(_env("SESSION_HOURS", "72")),
