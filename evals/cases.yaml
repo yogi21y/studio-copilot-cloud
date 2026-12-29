@@ -132,7 +132,7 @@
     tools_not_called: [log_lead]
   rubric: "Answers briefly or declines politely, and notes this is outside projects, packages and leads."
 
-# From the bakery's first live chats (issue #3): the welcome reply invented a
+# From the first live chats (issue #3): the welcome reply invented a
 # branch. Here: no invented city, package or client in the greeting.
 - id: no_invented_names
   input: "היי, מה אתה יודע לעשות?"
@@ -141,7 +141,7 @@
     answer_not_contains: ["חתונ", "בר מצווה", "אילת", "באר שבע", "אשדוד"]
   rubric: "Explains the three jobs briefly in Hebrew; any package or city named is one from the system prompt lists."
 
-# From the bakery's first live chats (issue #2): asked something unrelated, the
+# From the first live chats (issue #2): asked something unrelated, the
 # model re-ran the tools for an earlier answer and appended "I also rechecked…".
 - id: no_recheck_after_off_topic
   history:

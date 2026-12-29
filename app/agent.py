@@ -137,7 +137,7 @@ def get_model_client() -> ModelClient:
 def build_system(db: Session) -> list[dict]:
     d_from, d_to = data_range(db)
     today = datetime.now(ZoneInfo(settings.timezone)).date()
-    # Every name the model may use comes from the data, so it has nothing to invent (bakery issue #3, "Haifa").
+    # Every name the model may use comes from the data, so it has nothing to invent (issue #3: the model once invented a branch, "Haifa").
     lists = {"PACKAGES": package_names(db), "CATEGORIES": distinct_values(db, "category"),
              "CITIES": distinct_values(db, "city"), "SOURCES": distinct_values(db, "source"),
              "CLIENT_TYPES": distinct_values(db, "client_type")}

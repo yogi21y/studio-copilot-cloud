@@ -9,7 +9,7 @@ from tests.ui.conftest import NO_PLAYWRIGHT, seed_conversation, sign_in, wait_fo
 
 expect = pytest.importorskip("playwright.sync_api", reason=NO_PLAYWRIGHT).expect
 
-LONG_REPLY = "\n\n".join(f"Paragraph {i}: Florentin sold the most challah that week." for i in range(6))
+LONG_REPLY = "\n\n".join(f"Paragraph {i}: Haifa booked the most video shoots that week." for i in range(6))
 
 GEOMETRY = """() => {
   const list = document.getElementById('messages'), composer = document.getElementById('composer');

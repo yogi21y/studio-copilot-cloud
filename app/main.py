@@ -1,4 +1,4 @@
-"""Bakery Copilot backend: the API, the static UI, the health check, the digest hook.
+"""StoryLab Copilot backend: the API, the static UI, the health check, the digest hook.
 
 One service does everything (architecture.md, "Where things run"). The agent
 loop itself lives in agent.py; this file is doors, locks and plumbing.
@@ -22,7 +22,6 @@ from .agent import get_model_client, run_turn
 from .config import ROOT, settings
 from .db import Conversation, Message, SessionLocal, engine, get_db, init_db
 from .digest import build_digest, send_digest
-from .tools.invoices import recent_invoices
 from .tools.leads import recent_leads
 
 
@@ -35,7 +34,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Bakery Copilot", version="0.1.0", lifespan=lifespan, docs_url=None, redoc_url=None)
+app = FastAPI(title="StoryLab Copilot", version="0.1.0", lifespan=lifespan, docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
 
 
@@ -187,14 +186,8 @@ def chat(payload: ChatIn, request: Request, db: Session = Depends(get_db)):
 
 
 # ---------------------------------------------------------------------------
-# Invoices, stats, digest
+# Leads, stats, digest
 # ---------------------------------------------------------------------------
-
-@app.get("/api/invoices")
-def invoices(request: Request, db: Session = Depends(get_db)):
-    auth.current_user(request, db)
-    return recent_invoices(db, limit=50)
-
 
 @app.get("/api/leads")
 def leads(request: Request, db: Session = Depends(get_db)):
