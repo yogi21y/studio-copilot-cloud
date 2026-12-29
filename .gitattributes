@@ -1,2 +1,4 @@
 # Shell scripts run in bash (Git Bash on Windows), which rejects CRLF line endings.
 *.sh text eol=lf
+# The generator writes LF; keep it so on Windows checkouts, or its --check test would see a difference.
+data/*.csv text eol=lf
