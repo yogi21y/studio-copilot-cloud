@@ -71,24 +71,27 @@ def test_example_questions_are_buttons_inside_the_data_that_send(browser, live_s
 
 def test_one_chip_per_tool_call_without_raw_json(page, live_server, fake_model):
     fake_model.turns.extend([
-        _tool_turn("tu_ui_chip", "sales_query",
-                   {"metric": "revenue", "group_by": "branch", "date_from": "2026-08-01", "date_to": "2026-08-31"}),
-        _text_turn("Florentin led August."),
+        _tool_turn("tu_ui_chip", "projects_query",
+                   {"metric": "revenue", "group_by": "category", "status": "הושלם",
+                    "date_from": "2026-01-01", "date_to": "2026-12-31"}),
+        _text_turn("Video led 2026."),
     ])
     sign_in(page, live_server, "Polish Three")
-    page.fill("#input", "Revenue by branch for August 2026")
+    page.fill("#input", "Revenue by category in 2026")
     page.press("#input", "Enter")
     reply = page.locator(".msg.assistant").last
-    expect(reply).to_contain_text("Florentin led August.")
+    expect(reply).to_contain_text("Video led 2026.")
     wait_for_reply(page)
     chips = reply.locator(".chip.tool")
     expect(chips).to_have_count(1)
     text = chips.first.inner_text()
-    assert text.startswith("✓ sales_query"), text  # spec §7 check 3: the tool call stays visible
+    assert text.startswith("✓ projects_query"), text  # spec §7 check 3: the tool call stays visible
     assert "{" not in text, text
 
 
-def test_invoice_panel_shows_currency_keeps_dates_on_one_line_and_refreshes(page, live_server, fake_model):
+def test_invoice_panel_shows_currency_and_keeps_dates_on_one_line(page, live_server, fake_model):
+    # Ticket 45 took log_invoice away from the model, so the "refreshes after a turn" half moved to the
+    # leads panel, which replaces this one in ticket 47.
     with SessionLocal() as db:
         db.add(Invoice(supplier="Panel Test Supplier", invoice_number="PT-1", amount=5460.0, currency="EUR",
                        invoice_date=date(2026, 12, 15), status="logged", flagged=True, source_ref="ui-test-panel-1"))
@@ -101,16 +104,3 @@ def test_invoice_panel_shows_currency_keeps_dates_on_one_line_and_refreshes(page
         "td => { const r = document.createRange(); r.selectNodeContents(td);"
         " return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; }")
     assert date_lines == 1
-
-    fake_model.turns.extend([
-        _tool_turn("tu_ui_log", "log_invoice", {
-            "supplier": "Refresh Test Supply", "invoice_number": "RT-9", "amount": 120.5, "currency": "ILS",
-            "invoice_date": "2026-12-20", "source_ref": "ui-test-refresh-1"}),
-        _text_turn("Logged Refresh Test Supply RT-9."),
-    ])
-    page.fill("#input", "Log this invoice")
-    page.press("#input", "Enter")
-    wait_for_reply(page)
-    new_row = page.locator("#invoice-rows tr", has_text="Refresh Test Supply")
-    expect(new_row).to_be_visible()  # the open panel refreshed by itself
-    expect(new_row.locator("td").nth(2)).to_have_text("₪120.50")
