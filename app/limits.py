@@ -86,8 +86,15 @@ login_limiter = LoginLimiter()
 
 
 def client_ip(request) -> str:
-    """The caller's address. Behind Railway's proxy it is the last X-Forwarded-For entry, the one the
-    proxy added; earlier entries come from the caller and could be made up to dodge the limit."""
+    """The caller's address, for the sign-in limit.
+
+    Railway's edge puts the caller's address in X-Real-IP (docs.railway.com, public networking, specs
+    and limits). The last X-Forwarded-For entry was used before, and in the cloud it changed from one
+    request to the next, so the sixth failure was never blocked (issue 35). X-Forwarded-For and the
+    socket address stay as fallbacks for other proxies and for local runs."""
+    real = request.headers.get("x-real-ip", "").strip()
+    if real:
+        return real
     forwarded = request.headers.get("x-forwarded-for", "")
     parts = [p.strip() for p in forwarded.split(",") if p.strip()]
     if parts:
