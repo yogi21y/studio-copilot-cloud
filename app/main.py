@@ -90,8 +90,11 @@ def health(db: Session = Depends(get_db)):
 # ---------------------------------------------------------------------------
 
 @app.post("/api/login")
-def login(payload: LoginIn, response: Response, db: Session = Depends(get_db)):
+def login(payload: LoginIn, request: Request, response: Response, db: Session = Depends(get_db)):
+    ip = limits.client_ip(request)
+    limits.login_limiter.check(ip)  # the sixth failure in a minute from one address gets 429 (ticket 46)
     if not auth.password_ok(payload.password):
+        limits.login_limiter.failed(ip)
         raise HTTPException(401, "Wrong password.")
     user = auth.get_or_create_user(db, auth.normalise_name(payload.name))
     response.set_cookie(auth.COOKIE_NAME, auth.make_token(user.id, user.name), httponly=True, samesite="lax",
