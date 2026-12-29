@@ -10,13 +10,14 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from . import auth, limits
+from .admin import admin_stats, render_admin
 from .agent import get_model_client, run_turn
 from .config import ROOT, settings
 from .db import Conversation, Message, SessionLocal, engine, get_db, init_db
@@ -65,6 +66,22 @@ class ChatIn(BaseModel):
 @app.get("/", include_in_schema=False)
 def index():
     return FileResponse(ROOT / "static" / "index.html")
+
+
+@app.get("/admin", include_in_schema=False)
+def admin_page(request: Request, db: Session = Depends(get_db)):
+    """Ticket 49: the owner's page. Not signed in: back to the sign-in screen."""
+    try:
+        user = auth.current_user(request, db)
+    except HTTPException:
+        return RedirectResponse("/", status_code=303)
+    return HTMLResponse(render_admin(admin_stats(db), user.name), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/admin")
+def admin_api(request: Request, db: Session = Depends(get_db)):
+    auth.current_user(request, db)
+    return admin_stats(db)
 
 
 @app.get("/health")

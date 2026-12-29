@@ -163,3 +163,31 @@ button:disabled { opacity: .5; cursor: default; }
   .attachment { margin: 0 12px; max-width: calc(100% - 24px); }
 }
 @media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
+
+/* Ticket 49: the admin page and the link to it */
+.ghost-link { display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 8px; color: var(--muted); text-decoration: none; font-size: 14px; }
+.ghost-link:hover, .ghost-link:focus-visible { background: var(--tint); color: var(--ink); }
+.admin-page { background: var(--paper); color: var(--ink); min-height: 100vh; overflow: auto; }
+.admin { max-width: 980px; margin: 0 auto; padding: 24px 20px 48px; }
+.admin-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.admin-head .brand { display: flex; align-items: center; gap: 10px; }
+.admin-head .brand small { display: block; color: var(--muted); font-size: 13px; }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 22px; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+.card h2, .panel-block h2 { font-size: 15px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
+.card .big { font-size: 30px; font-weight: 700; margin: 0 0 6px; }
+.card .big.bad { color: var(--accent-deep); }
+.card .muted, .admin .muted { color: var(--muted); font-size: 14px; margin: 0; font-weight: 400; }
+.meter { height: 10px; background: var(--tint-2); border-radius: 99px; overflow: hidden; margin: 6px 0 8px; }
+.meter span { display: block; height: 100%; background: #2F7D4F; }
+.meter.warn span { background: #B7791F; }
+.meter.danger span { background: var(--accent-deep); }
+.panel-block { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin-bottom: 16px; overflow-x: auto; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.admin-table th { text-align: start; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line); padding: 6px 8px; }
+.admin-table td { border-bottom: 1px solid var(--line); padding: 8px; vertical-align: top; }
+.admin-table .num { text-align: end; }
+.admin-table .nowrap { white-space: nowrap; }
+.admin-table .err { color: var(--muted); word-break: break-word; }
+.admin-table .empty-row { color: var(--muted); text-align: center; }
+@media (max-width: 720px) { .cards { grid-template-columns: 1fr; } .card .big { font-size: 26px; } }
