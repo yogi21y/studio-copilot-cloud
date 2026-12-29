@@ -1,20 +1,22 @@
 <!doctype html>
-<html lang="en">
+<html lang="he" dir="rtl">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Bakery Copilot</title>
+  <title>StoryLab Copilot · סטורילאב</title>
+  <meta name="theme-color" content="#211B18">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23211B18'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23F08A5D' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%23F08A5D'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/static/styles.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js" defer></script>
 </head>
 <body>
   <div id="login" class="modal hidden" role="dialog" aria-labelledby="login-title">
     <form id="login-form" class="card">
-      <p class="kicker">BAKERY COPILOT</p>
-      <h1 id="login-title">Sign in</h1>
-      <label>Your name<input id="login-name" name="name" dir="auto" autocomplete="username" required minlength="2" maxlength="40" placeholder="Dana"></label>
-      <label>Team password<input id="login-password" name="password" type="password" autocomplete="current-password" required></label>
-      <button type="submit" class="primary wide">Enter</button>
+      <div class="login-brand"><span class="logo" aria-hidden="true"></span><p class="kicker" dir="ltr">STORYLAB COPILOT</p></div>
+      <h1 id="login-title">כניסה לסטודיו</h1>
+      <label>השם שלך<input id="login-name" name="name" dir="auto" autocomplete="username" required minlength="2" maxlength="40" placeholder="למשל: נועה"></label>
+      <label>סיסמת הצוות<input id="login-password" name="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit" class="primary wide">כניסה</button>
       <p id="login-error" class="error" role="alert"></p>
     </form>
   </div>
@@ -22,21 +24,21 @@
   <div id="app" class="app hidden">
     <aside id="sidebar" class="sidebar">
       <div class="brand">
-        <span class="dot"></span>
-        <div><strong>Bakery Copilot</strong><small id="who"></small></div>
+        <span class="logo" aria-hidden="true"></span>
+        <div><strong>סטורילאב <span class="brand-en" dir="ltr">StoryLab</span></strong><small id="who"></small></div>
       </div>
-      <button id="new-chat" class="primary wide">+ New chat</button>
-      <nav id="conversations" class="conversations" aria-label="Conversations"></nav>
+      <button id="new-chat" class="primary wide">+ שיחה חדשה</button>
+      <nav id="conversations" class="conversations" aria-label="שיחות"></nav>
       <div class="sidebar-foot">
-        <button id="toggle-invoices" class="ghost">Invoices</button>
-        <button id="logout" class="ghost">Sign out</button>
+        <button id="toggle-leads" class="ghost">פניות</button>
+        <button id="logout" class="ghost">יציאה</button>
       </div>
     </aside>
 
     <main class="main">
       <header class="topbar">
-        <button id="menu" type="button" class="ghost menu" aria-label="Open conversations" aria-controls="sidebar" aria-expanded="false">☰</button>
-        <h2 id="conv-title" dir="auto">New chat</h2>
+        <button id="menu" type="button" class="ghost menu" aria-label="פתיחת רשימת השיחות" aria-controls="sidebar" aria-expanded="false">☰</button>
+        <h2 id="conv-title" dir="auto">שיחה חדשה</h2>
         <span id="status" class="status"></span>
       </header>
 
@@ -45,17 +47,17 @@
       <div id="attachment" class="attachment hidden" aria-live="polite"></div>
       <form id="composer" class="composer">
         <input id="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
-        <button id="attach" type="button" class="attach" aria-label="Attach an invoice photo" title="Attach an invoice photo">📎</button>
-        <textarea id="input" rows="1" dir="auto" aria-label="Message" placeholder="Ask about sales…"></textarea>
-        <button id="send" type="submit" class="primary">Send</button>
+        <button id="attach" type="button" class="attach" aria-label="צירוף צילום מסך של פנייה" title="צירוף צילום מסך של פנייה">📎</button>
+        <textarea id="input" rows="1" dir="auto" aria-label="הודעה" placeholder="שאלו על הסטודיו…"></textarea>
+        <button id="send" type="submit" class="primary">שליחה</button>
       </form>
     </main>
 
-    <aside id="invoices" class="panel hidden" aria-label="Recent invoices">
-      <header><h3>Recent invoices</h3><button id="close-invoices" class="ghost">✕</button></header>
+    <aside id="leads" class="panel hidden" aria-label="פניות אחרונות">
+      <header><h3>פניות אחרונות</h3><button id="close-leads" class="ghost" aria-label="סגירת הפניות">✕</button></header>
       <table>
-        <thead><tr><th>Date</th><th>Supplier</th><th>Amount</th><th>Status</th></tr></thead>
-        <tbody id="invoice-rows"></tbody>
+        <thead><tr><th>חזרה</th><th>איש קשר</th><th>שירות</th><th>מצב</th></tr></thead>
+        <tbody id="lead-rows"></tbody>
       </table>
     </aside>
     <div id="nav-backdrop" class="backdrop"></div>

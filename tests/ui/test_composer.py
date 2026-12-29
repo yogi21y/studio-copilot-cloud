@@ -19,7 +19,7 @@ PNG = base64.b64decode(
 
 def _attach(page, size: int | None = None):
     data = PNG if size is None else PNG + b"\0" * (size - len(PNG))
-    page.set_input_files("#image", files=[{"name": "invoice.png", "mimeType": "image/png", "buffer": data}])
+    page.set_input_files("#image", files=[{"name": "lead.png", "mimeType": "image/png", "buffer": data}])
 
 
 def _sent_an_image(fake_model) -> bool:
@@ -41,7 +41,7 @@ def test_attachment_shows_a_thumbnail_and_can_be_removed(page, live_server, fake
     sign_in(page, live_server, "Composer Two")
     _attach(page)
     expect(page.locator("#attachment img")).to_be_visible()
-    page.get_by_role("button", name="Remove attachment").click()
+    page.get_by_role("button", name="הסרת הקובץ המצורף").click()
     expect(page.locator("#attachment")).to_be_hidden()
 
     page.fill("#input", "Text only")
@@ -56,7 +56,7 @@ def test_image_over_5_mb_shows_a_message_not_an_alert(page, live_server):
     page.on("dialog", lambda d: (dialogs.append(d.message), d.dismiss()))
     sign_in(page, live_server, "Composer Three")
     _attach(page, size=5 * 1024 * 1024 + 1)
-    expect(page.locator("#attachment")).to_contain_text("5 MB")
+    expect(page.locator("#attachment")).to_contain_text("5 מגה-בייט")
     expect(page.locator("#attachment img")).to_have_count(0)
     assert dialogs == []
 
@@ -65,4 +65,4 @@ def test_attach_button_is_reachable_with_the_keyboard(page, live_server):
     sign_in(page, live_server, "Composer Four")
     page.focus("#input")
     page.keyboard.press("Shift+Tab")
-    assert page.evaluate("document.activeElement.getAttribute('aria-label')") == "Attach an invoice photo"
+    assert page.evaluate("document.activeElement.getAttribute('aria-label')") == "צירוף צילום מסך של פנייה"

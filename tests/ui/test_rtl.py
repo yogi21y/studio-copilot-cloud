@@ -9,15 +9,15 @@ from tests.ui.conftest import NO_PLAYWRIGHT, _unavailable, seed_conversation, si
 
 expect = pytest.importorskip("playwright.sync_api", reason=NO_PLAYWRIGHT).expect
 
-HE_QUESTION = "כמה חלות מכרנו באוגוסט 2026?"
+HE_QUESTION = "כמה הכנסנו מווידאו בדצמבר 2026?"
 HE_REPLY = (
-    "באוגוסט 2026 נמכרו **362 חלות**.\n\n"
-    "- תל אביב – פלורנטין: 136\n"
-    "- רמת גן: 71\n\n"
-    "| סניף | חלות |\n|---|---|\n| הרצליה | 62 |"
+    "בדצמבר 2026 הכנסנו **91,200 ₪** מווידאו.\n\n"
+    "- סרטון תדמית לעסק: 8 פרויקטים\n"
+    "- חיפה: 3\n\n"
+    "| עיר | פרויקטים |\n|---|---|\n| תל אביב | 4 |"
 )
-EN_QUESTION = "How many Challah did we sell in August 2026?"
-EN_REPLY = "We sold **362 Challah** in August 2026.\n\n- Florentin: 136"
+EN_QUESTION = "How much did video bring in in December 2026?"
+EN_REPLY = "Video brought in **ILS 91,200** in December 2026.\n\n- Brand video: 8 projects"
 
 DIRECTIONS = """() => {
   const dir = (el) => !el ? 'missing' : el.matches(':dir(rtl)') ? 'rtl' : 'ltr';

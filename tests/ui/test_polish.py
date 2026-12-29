@@ -1,4 +1,5 @@
-"""Ticket 37 (issue #16): sign-in message, example questions, tool chips, invoices panel.
+"""Ticket 37 (issue #16), updated for StoryLab in ticket 47: sign-in message, example questions, tool chips,
+leads panel.
 
 Found 2026-12-21: a wrong password said "Please sign in."; two of the three example questions asked
 about dates after the data ends and were not buttons; each tool call showed two chips, one of them raw
@@ -12,7 +13,7 @@ from sqlalchemy import func
 
 from app.agent import ModelEvent
 from app.costs import Usage
-from app.db import Invoice, Sale, SessionLocal
+from app.db import Lead, Project, SessionLocal
 from tests.ui.conftest import NO_PLAYWRIGHT, sign_in, wait_for_reply
 
 expect = pytest.importorskip("playwright.sync_api", reason=NO_PLAYWRIGHT).expect
@@ -38,14 +39,15 @@ def test_wrong_password_says_so(page, live_server):
     page.fill("#login-name", "Polish One")
     page.fill("#login-password", "not-the-password")
     page.press("#login-password", "Enter")
-    expect(page.locator("#login-error")).to_have_text("Wrong password.")
+    expect(page.locator("#login-error")).to_have_text("סיסמה שגויה.")
 
 
 @pytest.mark.parametrize("locale, months, direction", [("en-US", MONTHS, "ltr"), ("he-IL", MONTHS_HE, "rtl")])
 def test_example_questions_are_buttons_inside_the_data_that_send(browser, live_server, fake_model, locale, months, direction):
-    """Ticket 39: nine questions in three groups, in the browser's language."""
+    """Ticket 39, ticket 47: nine questions in three groups, in the browser's language. The revenue group names
+    a month in each question; any month named anywhere is inside the shoot dates in the data."""
     with SessionLocal() as db:
-        first, last = db.query(func.min(Sale.order_date), func.max(Sale.order_date)).one()
+        first, last = db.query(func.min(Project.shoot_date), func.max(Project.shoot_date)).one()
     context = browser.new_context(viewport={"width": 1280, "height": 800}, locale=locale)
     page = context.new_page()
     page.set_default_timeout(10_000)
@@ -59,7 +61,8 @@ def test_example_questions_are_buttons_inside_the_data_that_send(browser, live_s
         assert hints.nth(i).evaluate("el => el.tagName") == "BUTTON", text
         assert hints.nth(i).evaluate("el => getComputedStyle(el).direction") == direction, text
         named = re.findall(r"(%s) (\d{4})" % "|".join(months), text)
-        assert named, f"{text!r} names no month, so its answer depends on today's date"
+        if i < 3:  # the revenue group
+            assert named, f"{text!r} names no month, so its answer depends on today's date"
         for month, year in named:
             assert first.replace(day=1) <= date(int(year), months.index(month) + 1, 1) <= last, text
 
@@ -89,18 +92,36 @@ def test_one_chip_per_tool_call_without_raw_json(page, live_server, fake_model):
     assert "{" not in text, text
 
 
-def test_invoice_panel_shows_currency_and_keeps_dates_on_one_line(page, live_server, fake_model):
-    # Ticket 45 took log_invoice away from the model, so the "refreshes after a turn" half moved to the
-    # leads panel, which replaces this one in ticket 47.
+def test_leads_panel_shows_labels_keeps_dates_on_one_line_and_refreshes(page, live_server, fake_model):
     with SessionLocal() as db:
-        db.add(Invoice(supplier="Panel Test Supplier", invoice_number="PT-1", amount=5460.0, currency="EUR",
-                       invoice_date=date(2026, 12, 15), status="logged", flagged=True, source_ref="ui-test-panel-1"))
+        db.add(Lead(contact_name="שירן (דמה)", business="משרד פרסום גלים (דמה)", phone="0531111111", service="הפקת פרסומת",
+                    budget=30000, source="משרד פרסום", status="new", hot=True, follow_up_date=date(2026, 12, 29),
+                    source_ref="ui-test-panel-1"))
+        db.add(Lead(contact_name="אורי (דמה)", phone=None, service="צילומי מוצר", status="needs_a_look", hot=False,
+                    follow_up_date=date(2026, 12, 30), source_ref="ui-test-panel-2"))
         db.commit()
     sign_in(page, live_server, "Polish Four")
-    page.click("#toggle-invoices")
-    row = page.locator("#invoice-rows tr", has_text="Panel Test Supplier")
-    expect(row.locator("td").nth(2)).to_have_text("€5,460.00")
-    date_lines = row.locator("td").first.evaluate(
+    page.click("#toggle-leads")
+    hot = page.locator("#lead-rows tr", has_text="שירן (דמה)")
+    expect(hot.locator(".badge.new")).to_have_text("חדשה")
+    expect(hot.locator(".badge.hot")).to_have_text("חמה")
+    expect(hot.locator("td").nth(2)).to_contain_text("₪30,000")
+    expect(page.locator("#lead-rows tr", has_text="אורי (דמה)").locator(".badge.needs_a_look")).to_have_text("צריך בדיקה")
+    date_lines = hot.locator("td").first.evaluate(
         "td => { const r = document.createRange(); r.selectNodeContents(td);"
         " return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; }")
     assert date_lines == 1
+
+    # The open panel refreshes by itself after a turn that logs a lead (back from ticket 45).
+    fake_model.turns.extend([
+        _tool_turn("tu_ui_log", "log_lead", {
+            "contact_name": "רענון (דמה)", "business": "בדיקת רענון (דמה)", "phone": "0539999999",
+            "service": "סרטון קצר", "source": "וואטסאפ", "source_ref": "ui-test-refresh-1"}),
+        _text_turn("נרשמה פנייה."),
+    ])
+    page.fill("#input", "תרשום את הפנייה")
+    page.press("#input", "Enter")
+    wait_for_reply(page)
+    new_row = page.locator("#lead-rows tr", has_text="רענון (דמה)")
+    expect(new_row).to_be_visible()
+    expect(new_row.locator("td").nth(2)).to_contain_text("סרטון קצר לרשת")

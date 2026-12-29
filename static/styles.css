@@ -1,153 +1,163 @@
-/* Bakery Copilot — light, after white enamel bakeware: white surfaces, a cobalt rim, a little butter yellow. */
+/* StoryLab Copilot: a production studio's light room. Warm white paper, charcoal ink, one coral accent
+   (the tally light on a camera), Hebrew first and right to left. */
 :root {
   color-scheme: light;
-  --paper: #F5F8FD;    /* page */
+  --paper: #FAF7F4;    /* page */
   --surface: #FFFFFF;  /* sidebar, cards, inputs */
-  --tint: #E8EFFC;     /* hover, table heads */
-  --tint-2: #D6E2FA;   /* active item */
-  --line: #D3DCEC;
-  --ink: #16203A;
-  --muted: #55617D;
+  --tint: #F6ECE5;     /* hover, table heads */
+  --tint-2: #F0DCCF;   /* active item */
+  --line: #E6DAD1;
+  --ink: #211B18;      /* charcoal */
+  --muted: #6A5D55;
 
-  --cobalt: #1D45C4;
-  --cobalt-deep: #15338F;
-  --butter: #FFD166;
-  --butter-tint: #FFF3D1;
+  --accent: #C2410C;       /* coral, dark enough for white text */
+  --accent-deep: #8F2F09;
+  --accent-soft: #F08A5D;  /* the logo ring and the user's avatar */
+  --accent-tint: #FDEBE2;
   --green: #17663F;   --green-tint: #DDF3E6;
   --amber: #7A4F00;   --amber-tint: #FFEFC7;
   --red: #B81F35;     --red-tint: #FDE4E7;
 
-  --focus: 0 0 0 3px rgba(29,69,196,.22);
-  --font: "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  --focus: 0 0 0 3px rgba(194,65,12,.25);
+  --font: "Assistant", "Rubik", "Noto Sans Hebrew", "Segoe UI", Arial, sans-serif;
   --mono: "Courier New", monospace;
 }
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
-body { font-family: var(--font); color: var(--ink); background: var(--paper); font-size: 15px; line-height: 1.45; }
+body { font-family: var(--font); color: var(--ink); background: var(--paper); font-size: 15px; line-height: 1.5; }
 .hidden { display: none !important; }
 small { color: var(--muted); display: block; font-size: 12px; }
 button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid transparent; background: var(--tint); color: var(--ink); padding: 8px 14px; transition: background .15s, border-color .15s, transform .1s; }
 button:focus-visible { outline: none; box-shadow: var(--focus); }
 button:hover { background: var(--tint-2); }
 button:active { transform: translateY(1px); }
-button.primary { background: var(--cobalt); color: #fff; font-weight: 700; }
-button.primary:hover { background: var(--cobalt-deep); }
+button.primary { background: var(--accent); color: #fff; font-weight: 700; }
+button.primary:hover { background: var(--accent-deep); }
 button.ghost { background: transparent; color: var(--muted); }
 button.ghost:hover { background: var(--tint); color: var(--ink); }
 button.wide { width: 100%; }
 button:disabled { opacity: .5; cursor: default; }
-.kicker { font-size: 13px; font-weight: 700; margin: 0 0 6px; color: var(--cobalt); }
+.kicker { font-size: 12px; font-weight: 800; letter-spacing: 1.5px; margin: 0; color: var(--accent-deep); }
 .error { color: var(--red); min-height: 1.2em; margin: 8px 0 0; font-size: 14px; }
+
+/* The logo: a lens ring on charcoal, with the coral tally dot in the middle. */
+.logo { width: 38px; height: 38px; border-radius: 10px; background: var(--ink); display: grid; place-items: center; flex: none; position: relative; }
+.logo::before { content: ""; width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--accent-soft); }
+.logo::after { content: ""; position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-soft); }
 
 /* ---------- login ---------- */
 .modal { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: var(--paper); }
-.card { background: var(--surface); border: 2px solid var(--cobalt); border-radius: 18px; padding: 30px; width: min(400px, 100%); box-shadow: 0 18px 50px rgba(22,32,58,.12); }
-.card h1 { margin: 0 0 18px; font-size: 28px; letter-spacing: -.5px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: 18px; padding: 30px; width: min(400px, 100%); box-shadow: 0 18px 50px rgba(33,27,24,.10); }
+.login-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.card h1 { margin: 0 0 18px; font-size: 28px; }
 .card label { display: block; font-size: 14px; font-weight: 600; color: var(--muted); margin-bottom: 14px; }
 .card input { display: block; width: 100%; margin-top: 6px; padding: 11px 12px; font: inherit; font-size: 16px; font-weight: 400; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
-.card input:focus { outline: none; border-color: var(--cobalt); box-shadow: var(--focus); }
+.card input:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus); }
 
 /* ---------- layout ---------- */
 /* One row capped at the window: the message list scrolls instead of growing past the composer. */
 .app { display: grid; grid-template-columns: 272px 1fr auto; grid-template-rows: minmax(0, 1fr); height: 100%; height: 100dvh; }
 .sidebar { background: var(--surface); border-inline-end: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .brand { display: flex; align-items: center; gap: 12px; padding: 14px 16px; height: 64px; }
+.brand strong { font-size: 17px; }
+.brand .brand-en { font-weight: 600; font-size: 12px; color: var(--muted); margin-inline-start: 4px; }
 .brand small { color: var(--muted); }
-/* The enamel plate: white with a cobalt rim. */
-.brand .dot { width: 38px; height: 38px; border-radius: 50%; background: var(--surface); border: 2px solid var(--cobalt); display: grid; place-items: center; flex: none; }
-.brand .dot::after { content: "🥐"; font-size: 17px; }
 .sidebar > .primary { width: auto; margin: 6px 12px 8px; }
 .conversations { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 4px 8px 8px; }
-.conversations::before { content: "Conversations"; font-size: 13px; font-weight: 700; color: var(--muted); padding: 10px 10px 6px; }
+.conversations::before { content: "שיחות"; font-size: 13px; font-weight: 700; color: var(--muted); padding: 10px 10px 6px; }
 .conversations button { flex: none; text-align: start; background: transparent; color: var(--ink); padding: 8px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .conversations button:hover { background: var(--tint); }
-.conversations button.active { background: var(--tint-2); color: var(--cobalt-deep); font-weight: 600; }
+.conversations button.active { background: var(--tint-2); color: var(--accent-deep); font-weight: 700; }
 .sidebar-foot { display: flex; justify-content: space-between; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--line); }
 
 .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; position: relative; }
 .topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 20px; height: 64px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .topbar h2 { margin: 0; font-size: 16px; font-weight: 700; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .menu, .backdrop { display: none; }  /* phone only, see the media query */
-.status { font-size: 13px; color: var(--cobalt); font-weight: 600; }
+.status { font-size: 13px; color: var(--accent-deep); font-weight: 600; }
 
 /* ---------- messages ---------- */
 .messages { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 0 10px; display: flex; flex-direction: column; }
 .msg { display: grid; grid-template-columns: 40px 1fr; gap: 14px; padding: 8px 20px; }
 .avatar { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 16px; margin-top: 2px; flex: none; }
-.avatar.user { background: var(--butter); color: var(--ink); }
-.avatar.assistant { background: var(--surface); border: 2px solid var(--cobalt); }
+.avatar.user { background: var(--accent-tint); color: var(--accent-deep); border: 2px solid var(--accent-soft); }
+.avatar.assistant { background: var(--ink); border-radius: 10px; position: relative; }
+.avatar.assistant::before { content: ""; width: 16px; height: 16px; border-radius: 50%; border: 3px solid var(--accent-soft); }
 .msg-body { min-width: 0; }
 .msg-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 2px; }
 .author { font-weight: 700; }
-.msg.assistant .author { color: var(--cobalt-deep); }
-.tag { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: var(--tint); color: var(--cobalt-deep); }
+.msg.assistant .author { color: var(--accent-deep); }
+.tag { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: var(--tint); color: var(--accent-deep); }
 .time { font-size: 12px; color: var(--muted); }
 .body { color: var(--ink); word-wrap: break-word; }
 .body p { margin: 0 0 6px; } .body p:last-child { margin-bottom: 0; }
 .body ul, .body ol { margin: 4px 0 6px; padding: 0; padding-inline-start: 20px; }
 .body table { border-collapse: collapse; font-size: 14px; margin: 8px 0; background: var(--surface); }
 .body th, .body td { border: 1px solid var(--line); padding: 6px 12px; text-align: start; font-variant-numeric: tabular-nums; }
-.body th { background: var(--tint); color: var(--cobalt-deep); }
-.body code { font-family: var(--mono); font-size: 13px; background: var(--butter-tint); padding: 1px 5px; border-radius: 4px; }
-.body a { color: var(--cobalt); }
+.body th { background: var(--tint); color: var(--accent-deep); }
+.body code { font-family: var(--mono); font-size: 13px; background: var(--accent-tint); padding: 1px 5px; border-radius: 4px; }
+.body a { color: var(--accent); }
 .img { max-width: 260px; border-radius: 10px; display: block; margin: 4px 0 8px; border: 1px solid var(--line); }
 .meta { font-size: 11px; margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
 .chip { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--surface); color: var(--muted); border: 1px solid var(--line); }
-.chip.tool { background: var(--green-tint); color: var(--green); border-color: transparent; }
+.chip.tool { background: var(--green-tint); color: var(--green); border-color: transparent; direction: ltr; unicode-bidi: isolate; }
 .chip.tool.start { opacity: .85; }
-.cursor::after { content: "▍"; color: var(--cobalt); animation: blink 1s steps(1) infinite; }
+.cursor::after { content: "▍"; color: var(--accent); animation: blink 1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 .empty { width: min(980px, 100%); margin: auto; padding: 24px 20px; }
 .empty p { font-size: 22px; font-weight: 700; margin: 0 0 22px; text-align: center; text-wrap: balance; }
 .hint-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
-.hint-group h3 { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--cobalt-deep); }
+.hint-group h3 { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--accent-deep); }
 .empty .hint { display: block; width: 100%; margin: 0 0 8px; padding: 11px 14px; text-align: start; line-height: 1.4; border-radius: 10px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
-.empty .hint:hover, .empty .hint:focus-visible { border-color: var(--cobalt); background: var(--tint); }
+.empty .hint:hover, .empty .hint:focus-visible { border-color: var(--accent); background: var(--tint); }
 
 /* ---------- composer ---------- */
 .composer { display: flex; gap: 10px; padding: 10px 20px 20px; align-items: flex-end; }
-.composer textarea { flex: 1; min-width: 0; resize: none; font: inherit; font-size: 16px; padding: 10px 14px; border: 2px solid var(--cobalt); border-radius: 12px; background: var(--surface); color: var(--ink); max-height: 160px; }
+.composer textarea { flex: 1; min-width: 0; resize: none; font: inherit; font-size: 16px; padding: 10px 14px; border: 2px solid var(--ink); border-radius: 12px; background: var(--surface); color: var(--ink); max-height: 160px; }
 .composer textarea::placeholder { color: var(--muted); }
-.composer textarea:focus { outline: none; box-shadow: var(--focus); }
+.composer textarea:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus); }
 .composer .primary { height: 46px; }
 .attach { display: grid; place-items: center; flex: none; width: 46px; height: 46px; padding: 0; border-radius: 12px; background: var(--surface); border-color: var(--line); font-size: 18px; }
-.attach:hover, .attach:focus-visible { border-color: var(--cobalt); background: var(--tint); }
-/* The photo waiting to be sent: thumbnail, file name, remove button (or the too-large message). */
-.attachment { display: flex; align-items: center; gap: 10px; margin: 0 20px; padding: 6px 6px 6px 8px; width: fit-content; max-width: calc(100% - 40px); border-radius: 10px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--ink); }
+.attach:hover, .attach:focus-visible { border-color: var(--accent); background: var(--tint); }
+/* The screenshot waiting to be sent: thumbnail, file name, remove button (or the too-large message). */
+.attachment { display: flex; align-items: center; gap: 10px; margin: 0 20px; padding: 6px 8px 6px 6px; width: fit-content; max-width: calc(100% - 40px); border-radius: 10px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--ink); }
 .attachment img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; flex: none; }
 .attachment .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .attachment button { padding: 4px 9px; }
 .attachment .error { margin: 0; min-height: 0; }
 
-/* ---------- invoices panel ---------- */
-.panel { width: 380px; background: var(--surface); padding: 0 16px 16px; overflow-y: auto; border-inline-start: 1px solid var(--line); }
+/* ---------- leads panel ---------- */
+.panel { width: 400px; background: var(--surface); padding: 0 16px 16px; overflow-y: auto; border-inline-start: 1px solid var(--line); }
 .panel header { display: flex; justify-content: space-between; align-items: center; height: 64px; border-bottom: 1px solid var(--line); margin: 0 -16px 10px; padding: 0 16px; }
 .panel h3 { margin: 0; font-size: 16px; }
 .panel table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .panel th { font-size: 12px; color: var(--muted); text-align: start; padding: 6px 4px; }
 .panel td { padding: 8px 4px; border-top: 1px solid var(--line); vertical-align: top; }
-.panel td:first-child, .panel td:nth-child(3) { white-space: nowrap; }  /* dates and amounts on one line */
-.badge { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; }
-.badge.logged { background: var(--green-tint); color: var(--green); }
+.panel td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }  /* the date on one line */
+.panel td small { margin-top: 2px; }
+.badge { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; white-space: nowrap; margin: 0 0 3px; }
+.badge.new { background: var(--green-tint); color: var(--green); }
 .badge.needs_a_look { background: var(--amber-tint); color: var(--amber); }
-.badge.flag { background: var(--red-tint); color: var(--red); margin-inline-start: 4px; }
+.badge.hot { background: var(--red-tint); color: var(--red); margin-inline-start: 4px; }
 
 /* ---------- scrollbars ---------- */
-::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-thumb { background: #BFCBE0; border-radius: 8px; } ::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-thumb { background: #D9C9BE; border-radius: 8px; } ::-webkit-scrollbar-track { background: transparent; }
 
 @media (max-width: 900px) {
   .app { grid-template-columns: 1fr; }
-  /* The sidebar becomes a drawer: hidden off screen (and out of the Tab order) until the menu opens it. */
-  .sidebar { position: fixed; inset: 0 auto 0 0; width: min(300px, 85vw); z-index: 30; transform: translateX(-100%); visibility: hidden; transition: transform .2s ease, visibility .2s; box-shadow: 0 0 40px rgba(22,32,58,.25); }
+  /* The sidebar becomes a drawer on the right (the start side in Hebrew): hidden off screen, and out of
+     the Tab order, until the menu opens it. */
+  .sidebar { position: fixed; inset-block: 0; inset-inline-start: 0; width: min(300px, 85vw); z-index: 30; transform: translateX(100%); visibility: hidden; transition: transform .2s ease, visibility .2s; box-shadow: 0 0 40px rgba(33,27,24,.25); }
+  [dir="ltr"] .sidebar { transform: translateX(-100%); }
   .app.nav-open .sidebar { transform: none; visibility: visible; }
-  .app.nav-open .backdrop { display: block; position: fixed; inset: 0; z-index: 20; background: rgba(22,32,58,.4); }
+  .app.nav-open .backdrop { display: block; position: fixed; inset: 0; z-index: 20; background: rgba(33,27,24,.4); }
   .menu { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; font-size: 20px; color: var(--ink); }
   .topbar { padding: 0 12px; height: 56px; }
   .empty { margin: 0 auto; padding: 14px; }
   .empty p { font-size: 19px; margin-bottom: 16px; }
   .hint-groups { grid-template-columns: 1fr; gap: 14px; }
-  .panel { position: fixed; inset: auto 0 0 0; max-height: 60vh; width: auto; z-index: 25; border-inline-start: 0; border-top: 2px solid var(--cobalt); }
+  .panel { position: fixed; inset: auto 0 0 0; max-height: 60vh; width: auto; z-index: 25; border-inline-start: 0; border-top: 3px solid var(--accent); }
   .msg { padding: 8px 14px; }
   .composer { padding: 10px 12px 14px; }
   .attachment { margin: 0 12px; max-width: calc(100% - 24px); }

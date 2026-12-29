@@ -9,7 +9,7 @@ from tests.ui.conftest import NO_PLAYWRIGHT, seed_conversation, sign_in
 
 expect = pytest.importorskip("playwright.sync_api", reason=NO_PLAYWRIGHT).expect
 
-TITLES = ("Morning order", "Supplier check", "August revenue")
+TITLES = ("Morning shoot", "Lead check", "December revenue")
 
 
 def _seed(user):
@@ -30,11 +30,11 @@ def test_phone_menu_opens_the_conversation_list(phone, live_server):
     sidebar = phone.locator(".sidebar")
     expect(sidebar).not_to_be_in_viewport()
 
-    phone.get_by_role("button", name="Open conversations").click()
-    target = phone.get_by_role("button", name="Supplier check")
+    phone.get_by_role("button", name="פתיחת רשימת השיחות").click()
+    target = phone.get_by_role("button", name="Lead check")
     expect(target).to_be_in_viewport()
     assert target.bounding_box()["width"] >= 200
 
     target.click()
-    expect(phone.locator("#conv-title")).to_have_text("Supplier check")
+    expect(phone.locator("#conv-title")).to_have_text("Lead check")
     expect(sidebar).not_to_be_in_viewport()
