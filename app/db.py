@@ -27,7 +27,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, rela
 
 from .config import ROOT, settings
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 2: StoryLab tables (projects, packages, leads) next to the bakery ones until the tools move
 
 
 def utcnow() -> datetime:
@@ -140,6 +140,61 @@ class Sale(Base):
     status: Mapped[str] = mapped_column(String(12), index=True)  # completed | refunded
 
 
+class Package(Base):
+    """One of StoryLab's eight packages (data/packages.csv)."""
+
+    __tablename__ = "packages"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    code: Mapped[str] = mapped_column(String(30), unique=True)
+    name: Mapped[str] = mapped_column(String(80), index=True)
+    name_en: Mapped[str] = mapped_column(String(80))
+    category: Mapped[str] = mapped_column(String(30))
+    price: Mapped[int] = mapped_column(Integer)  # ILS
+    unit: Mapped[str] = mapped_column(String(20))  # פרויקט | חודש
+    price_note: Mapped[str] = mapped_column(String(20), default="")  # "החל מ-" when the price is a floor
+    includes: Mapped[str] = mapped_column(Text)
+
+
+class Project(Base):
+    """One StoryLab project (data/projects.csv, mock). Read-only through the projects tool."""
+
+    __tablename__ = "projects"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(12), unique=True)
+    client: Mapped[str] = mapped_column(String(80), index=True)
+    client_type: Mapped[str] = mapped_column(String(30), index=True)
+    city: Mapped[str] = mapped_column(String(30), index=True)
+    source: Mapped[str] = mapped_column(String(30), index=True)
+    package: Mapped[str] = mapped_column(String(80), index=True)
+    category: Mapped[str] = mapped_column(String(30), index=True)
+    booked_date: Mapped[date] = mapped_column(Date)
+    shoot_date: Mapped[date] = mapped_column(Date, index=True)
+    delivery_due: Mapped[date] = mapped_column(Date, index=True)
+    amount: Mapped[int] = mapped_column(Integer)  # ILS
+    status: Mapped[str] = mapped_column(String(12), index=True)  # הושלם | מתוכנן | בוטל
+
+
+class Lead(Base):
+    """A new enquiry, logged from the chat (a WhatsApp or LinkedIn screenshot, or typed details)."""
+
+    __tablename__ = "leads"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    contact_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    business: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    phone: Mapped[str | None] = mapped_column(String(20), nullable=True, index=True)  # digits only; None if unreadable
+    service: Mapped[str | None] = mapped_column(String(80), nullable=True)  # a package name when it matches one
+    wanted_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    budget: Mapped[int | None] = mapped_column(Integer, nullable=True)  # ILS
+    source: Mapped[str | None] = mapped_column(String(30), nullable=True)  # וואטסאפ | לינקדאין | משרד פרסום | ...
+    status: Mapped[str] = mapped_column(String(20), default="new")  # new | needs_a_look
+    hot: Mapped[bool] = mapped_column(Boolean, default=False)
+    follow_up_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
+    source_ref: Mapped[str | None] = mapped_column(String(120), nullable=True, unique=True)  # the image dedup key
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    logged_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
 # ---------------------------------------------------------------------------
 # Engine and session
 # ---------------------------------------------------------------------------
@@ -173,11 +228,16 @@ def init_db(bind=None, data_dir: Path | None = None) -> dict:
     bind = bind or engine
     data_dir = data_dir or (ROOT / "data")
     Base.metadata.create_all(bind)
-    report = {"schema_version": SCHEMA_VERSION, "suppliers_seeded": 0, "sales_seeded": 0}
+    report = {"schema_version": SCHEMA_VERSION, "suppliers_seeded": 0, "sales_seeded": 0,
+              "packages_seeded": 0, "projects_seeded": 0}
     with Session(bind) as db:
-        if db.scalar(select(func.count()).select_from(SchemaVersion)) == 0:
+        if db.get(SchemaVersion, SCHEMA_VERSION) is None:
             db.add(SchemaVersion(version=SCHEMA_VERSION))
             db.commit()
+        if db.scalar(select(func.count()).select_from(Package)) == 0:
+            report["packages_seeded"] = _seed_packages(db, data_dir / "packages.csv")
+        if db.scalar(select(func.count()).select_from(Project)) == 0:
+            report["projects_seeded"] = _seed_projects(db, data_dir / "projects.csv")
         if db.scalar(select(func.count()).select_from(Supplier)) == 0:
             report["suppliers_seeded"] = _seed_suppliers(db, data_dir / "suppliers.csv")
         if db.scalar(select(func.count()).select_from(Sale)) == 0:
@@ -196,6 +256,36 @@ def _seed_suppliers(db: Session, path: Path) -> int:
     db.add_all(rows)
     db.commit()
     return len(rows)
+
+
+def _seed_packages(db: Session, path: Path) -> int:
+    if not path.exists():
+        return 0
+    with path.open(encoding="utf-8") as f:
+        rows = [Package(code=r["code"].strip(), name=r["name"].strip(), name_en=r["name_en"].strip(),
+                        category=r["category"].strip(), price=int(r["price"]), unit=r["unit"].strip(),
+                        price_note=r["price_note"].strip(), includes=r["includes"].strip())
+                for r in csv.DictReader(f)]
+    db.add_all(rows)
+    db.commit()
+    return len(rows)
+
+
+def _seed_projects(db: Session, path: Path) -> int:
+    if not path.exists():
+        return 0
+    day = date.fromisoformat
+    with path.open(encoding="utf-8") as f:
+        batch = [{
+            "project_id": r["project_id"], "client": r["client"].strip(), "client_type": r["client_type"].strip(),
+            "city": r["city"].strip(), "source": r["source"].strip(), "package": r["package"].strip(),
+            "category": r["category"].strip(), "booked_date": day(r["booked_date"]), "shoot_date": day(r["shoot_date"]),
+            "delivery_due": day(r["delivery_due"]), "amount": int(r["amount"]), "status": r["status"].strip(),
+        } for r in csv.DictReader(f)]
+    if batch:
+        db.execute(Project.__table__.insert(), batch)
+    db.commit()
+    return len(batch)
 
 
 def _seed_sales(db: Session, path: Path, chunk: int = 2000) -> int:
