@@ -22,6 +22,7 @@ from .config import ROOT, settings
 from .db import Conversation, Message, SessionLocal, engine, get_db, init_db
 from .digest import build_digest, send_digest
 from .tools.invoices import recent_invoices
+from .tools.leads import recent_leads
 
 
 @asynccontextmanager
@@ -173,6 +174,12 @@ def chat(payload: ChatIn, request: Request, db: Session = Depends(get_db)):
 def invoices(request: Request, db: Session = Depends(get_db)):
     auth.current_user(request, db)
     return recent_invoices(db, limit=50)
+
+
+@app.get("/api/leads")
+def leads(request: Request, db: Session = Depends(get_db)):
+    auth.current_user(request, db)
+    return recent_leads(db, limit=50)
 
 
 @app.get("/api/stats")
