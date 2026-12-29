@@ -7,16 +7,18 @@
 import { defineRailway, github, postgres, project, service, volume } from "railway/iac";
 
 export default defineRailway(() => {
-  const bakeryCopilot = github("MaceTenth/bakery-copilot");
+  const storylab = github("yogi21y/studio-copilot-cloud");
+  // Amsterdam: the closest region to Israel. Chosen before there is data (architecture.md, decisions).
+  const region = "europe-west4-drams3a";
 
-  const Postgres = postgres("Postgres", { region: "iad" });
+  const Postgres = postgres("Postgres", { region });
   Postgres.networking = { privateNetworkEndpoint: "postgres" };
-  const postgresVolume = volume("postgres-volume", { alerts: { usage: { "100": {}, "80": {}, "95": {} } }, allowOnlineResize: true, region: "iad", sizeMB: 500 });
+  const postgresVolume = volume("postgres-volume", { alerts: { usage: { "100": {}, "80": {}, "95": {} } }, allowOnlineResize: true, region, sizeMB: 500 });
 
   // The app: UI and API in one service, built by Railpack from
   // requirements.txt and .python-version (no Dockerfile).
   const web = service("web", {
-    source: bakeryCopilot,
+    source: storylab,
     build: { buildEnvironment: "V3", builder: "RAILPACK" },
     deploy: {
       startCommand: "uvicorn app.main:app --host 0.0.0.0 --port $PORT",
@@ -26,23 +28,23 @@ export default defineRailway(() => {
       // a false "null -> ON_FAILURE" drift, so only the retry count is set here.
       restartPolicyMaxRetries: 5,
     },
-    replicas: { "iad": 1 },
+    replicas: { [region]: 1 },
   });
 
   // The morning digest: same repo and build, runs on a schedule and exits.
-  // Railway cron is UTC: 04:30 UTC is 07:30 Israel in summer, 06:30 in winter.
+  // Railway cron is UTC: 05:00 UTC is 07:00 Israel in winter, 08:00 in summer.
   const digest = service("digest", {
-    source: bakeryCopilot,
+    source: storylab,
     build: { buildEnvironment: "V3", builder: "RAILPACK" },
     deploy: {
       startCommand: "python -m app.digest",
-      cronSchedule: "30 4 * * *",
+      cronSchedule: "0 5 * * *",
       restartPolicyType: "NEVER",
     },
-    replicas: { "iad": 1 },
+    replicas: { [region]: 1 },
   });
 
-  return project("bakery-copilot", {
+  return project("storylab-copilot", {
     variables: { managed: false },
     resources: [web, digest, Postgres, postgresVolume],
   });
