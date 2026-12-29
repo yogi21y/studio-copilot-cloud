@@ -9,7 +9,8 @@ import { defineRailway, github, postgres, project, service, volume } from "railw
 export default defineRailway(() => {
   const storylab = github("yogi21y/studio-copilot-cloud");
   // Amsterdam: the closest region to Israel. Chosen before there is data (architecture.md, decisions).
-  const region = "europe-west4-drams3a";
+  // "ams" is the id Railway itself gave the new services; the older long id would move the database.
+  const region = "ams";
 
   const Postgres = postgres("Postgres", { region });
   Postgres.networking = { privateNetworkEndpoint: "postgres" };
