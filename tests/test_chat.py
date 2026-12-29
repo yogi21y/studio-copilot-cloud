@@ -2,7 +2,7 @@
 from app import agent as agent_module
 from app.agent import ModelEvent, run_turn
 from app.costs import Usage
-from app.db import Conversation, Invoice, Message, Run, SessionLocal, User
+from app.db import Conversation, Lead, Message, Run, SessionLocal, User
 from tests.conftest import read_sse
 
 
@@ -43,34 +43,35 @@ def test_chat_streams_text_and_saves_once(client, db, logged_in, fake):
     assert events[-1]["cost_usd"] == 0.0  # fake model has no price table
 
 
-def test_tool_loop_logs_invoice_once_even_when_sent_twice(client, db, logged_in, fake):
+def test_tool_loop_logs_lead_once_even_when_sent_twice(client, db, logged_in, fake):
     tool_turn = [
-        ModelEvent(type="text", text="Reading the invoice. "),
+        ModelEvent(type="text", text="קורא את הפנייה. "),
         ModelEvent(type="stop", stop_reason="tool_use", usage=Usage(300, 40), content=[
-            {"type": "text", "text": "Reading the invoice. "},
-            {"type": "tool_use", "id": "tu_1", "name": "log_invoice",
-             "input": {"supplier": "Levi Flour", "invoice_number": "L-2201", "amount": None, "source_ref": "img_fixed"}},
+            {"type": "text", "text": "קורא את הפנייה. "},
+            {"type": "tool_use", "id": "tu_1", "name": "log_lead",
+             "input": {"contact_name": "יעל (דמה)", "business": "פיצה הכרמל (דמה)", "phone": None,
+                       "service": "צילומי מוצר", "source": "וואטסאפ", "source_ref": "img_fixed"}},
         ]),
     ]
     final_turn = [
-        ModelEvent(type="text", text="Logged Levi Flour L-2201 — amount unreadable, marked needs a look."),
+        ModelEvent(type="text", text="נרשמה פנייה מיעל. הטלפון לא קריא, ולכן היא במצב צריך בדיקה."),
         ModelEvent(type="stop", stop_reason="end_turn", usage=Usage(420, 30),
-                   content=[{"type": "text", "text": "Logged Levi Flour L-2201 — amount unreadable, marked needs a look."}]),
+                   content=[{"type": "text", "text": "נרשמה פנייה מיעל. הטלפון לא קריא, ולכן היא במצב צריך בדיקה."}]),
     ]
     fake.turns.extend([tool_turn, final_turn, tool_turn, final_turn])
 
-    r1 = client.post("/api/chat", json={"message": "log this invoice please"})
+    r1 = client.post("/api/chat", json={"message": "תרשום את הפנייה"})
     e1 = read_sse(r1)
     tools = [e for e in e1 if e["type"] == "tool"]
-    assert [t["status"] for t in tools] == ["start", "done"] and tools[0]["name"] == "log_invoice"
+    assert [t["status"] for t in tools] == ["start", "done"] and tools[0]["name"] == "log_lead"
     assert "needs_a_look" in tools[1]["summary"]
-    rows = db.query(Invoice).filter_by(source_ref="img_fixed").all()
-    assert len(rows) == 1 and rows[0].status == "needs_a_look"
+    rows = db.query(Lead).filter_by(source_ref="img_fixed").all()
+    assert len(rows) == 1 and rows[0].status == "needs_a_look" and rows[0].phone is None
 
-    r2 = client.post("/api/chat", json={"message": "log this invoice please", "conversation_id": e1[0]["conversation_id"]})
+    r2 = client.post("/api/chat", json={"message": "תרשום את הפנייה", "conversation_id": e1[0]["conversation_id"]})
     e2 = read_sse(r2)
     assert any(e["type"] == "tool" and e["status"] == "done" and "duplicate" in e["summary"] for e in e2)
-    assert db.query(Invoice).filter_by(source_ref="img_fixed").count() == 1
+    assert db.query(Lead).filter_by(source_ref="img_fixed").count() == 1
     run = db.query(Run).filter_by(conversation_id=e1[0]["conversation_id"]).order_by(Run.id.desc()).first()
     assert run.tool_calls == 1 and run.input_tokens == 720  # both model calls of the turn are summed
 
@@ -78,7 +79,7 @@ def test_tool_loop_logs_invoice_once_even_when_sent_twice(client, db, logged_in,
 def test_refusal_is_reported_not_hidden(client, db, logged_in, fake):
     fake.turns.append([ModelEvent(type="stop", stop_reason="refusal", usage=Usage(50, 0), content=[])])
     events = read_sse(client.post("/api/chat", json={"message": "do something odd"}))
-    assert any(e["type"] == "text" and "can't help" in e["text"] for e in events)
+    assert any(e["type"] == "text" and "לא יכול לעזור" in e["text"] for e in events)
     conv_id = events[0]["conversation_id"]
     assert db.query(Run).filter_by(conversation_id=conv_id).one().status == "refusal"
 
@@ -119,12 +120,20 @@ def test_image_message_carries_a_reference(client, db, logged_in, fake):
     assert user_msg.has_image is True and "[image img_" in user_msg.content
 
 
-def test_system_prompt_names_the_real_branches(client, db):
-    # Issue #3: unnamed, the model made one up ("Haifa") for its examples.
+def test_system_prompt_names_the_real_packages_cities_and_dates(client, db):
+    # Bakery issue #3: unnamed, the model made a branch up ("Haifa") for its examples.
+    # Ticket 45: the StoryLab prompt names every package, city and source from the data.
     text = agent_module.build_system(db)[0]["text"]
-    for branch in ("Tel Aviv - Florentin", "Tel Aviv - Dizengoff", "Ramat Gan", "Herzliya"):
-        assert branch in text
+    for name in ("הפקת פרסומת", "קמפיין פרסום גדול", "סרטון קצר לרשת", "חיפה", "משרד פרסום"):
+        assert name in text
+    assert "StoryLab" in text and "2025-01-" in text and "2027-02-" in text
     assert "{{" not in text
+
+
+def test_model_sees_only_the_storylab_tools():
+    from app.tools import registry
+
+    assert registry.TOOL_NAMES == {"projects_query", "lookup_package", "log_lead"}
 
 
 def test_startup_prints_the_seed_report(client, capsys):

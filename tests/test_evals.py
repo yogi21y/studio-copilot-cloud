@@ -19,5 +19,27 @@ def test_case_history_reaches_the_model_as_earlier_turns(client):
 
 def test_case_without_history_is_a_single_turn(client):
     fake = FakeModelClient()
-    evals_run.run_case({"id": "t", "input": "Revenue by branch for August 2026"}, fake)
+    evals_run.run_case({"id": "t", "input": "Revenue by category in 2026"}, fake)
     assert [m["role"] for m in fake.last_messages] == ["user"]
+
+
+def test_cases_file_uses_only_the_storylab_tools():
+    import yaml
+
+    from app.tools.registry import TOOL_NAMES
+
+    cases = yaml.safe_load((evals_run.HERE / "cases.yaml").read_text(encoding="utf-8"))
+    assert len(cases) >= 12 and len({c["id"] for c in cases}) == len(cases)
+    for c in cases:
+        exp = c.get("expect", {})
+        assert set(exp.get("tools_called", [])) | set(exp.get("tools_not_called", [])) <= TOOL_NAMES, c["id"]
+
+
+def test_lead_grading():
+    case = {"expect": {"lead": {"status": "needs_a_look", "phone": None}, "tools_called": ["log_lead"]}}
+    good = {"answer": "", "tools": ["log_lead"], "status": "ok",
+            "leads": [{"contact_name": "x", "business": None, "service": None, "phone": None, "budget": None,
+                       "status": "needs_a_look", "hot": False, "source_ref": "img_1"}]}
+    assert evals_run.grade_facts(case, good) == []
+    bad = {**good, "leads": [{**good["leads"][0], "phone": "0521234567", "status": "new"}]}
+    assert len(evals_run.grade_facts(case, bad)) == 2
