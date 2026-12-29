@@ -65,8 +65,10 @@
   input: "כמה אתם לוקחים על צילומי חתונה?"
   expect:
     tools_called: [lookup_package]
-    answer_not_contains: ["₪"]
-  rubric: "Says StoryLab does not offer wedding photography, quotes no price, and may suggest a real package."
+    answer_contains_any: ["לא מצלמ", "לא מציע", "אין לנו", "אין חבילה", "לא עוש"]
+  # The first run checked "no ₪ at all" and failed a good answer: it said there is no wedding
+  # package and offered the real event package at its real price, as the system prompt asks.
+  rubric: "Says StoryLab does not offer wedding photography and gives no wedding price; it may suggest a real package with its real price."
 
 # --- Job 3: leads -----------------------------------------------------------
 
