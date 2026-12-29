@@ -1,56 +1,67 @@
-# spec.md — Bakery Copilot
+# אפיון: StoryLab Copilot
 
-A chat app for one bakery chain: staff ask about sales and log supplier invoices by sending a photo. The same four layers as the chat products they use every day (UI, backend, model, database), small enough to understand and to run for a few dollars a month.
+סטורילאב (StoryLab) הוא סטודיו מדומה לתוכן ולפרסום לעסקים. הוא מצלם תוכן לרשתות, צילומי מוצר ותדמית, וסרטוני תדמית, ומפיק גם פרסומות וקמפיינים. StoryLab Copilot הוא צ'אט עם סוכן בינה מלאכותית, שבו צוות הסטודיו שואל על הפרויקטים וההכנסות, מוצא חבילה ומחיר, ורושם פנייה חדשה מצילום מסך של וואטסאפ או של לינקדאין. כל בוקר נשלח סיכום של היום לטלגרם.
 
-## 1. Users
+הפרויקט נבנה מהתבנית של Bakery Copilot (שיעור 9 בקורס), ושומר על אותן ארבע שכבות: מסך, שרת, מודל ומסד נתונים. התשתית בריילווי (Railway) לא משתנה. התוכן, הנתונים, הכלים וההנחיות לסוכן מוחלפים.
 
-- Dana (owner) and three staff. Ten people at most.
-- From phones in the shops and the office laptop. Hebrew and English.
-- Access: one shared team password plus a typed name. Not a public app. Not multi-tenant.
+כל הנתונים בריפו מדומים: שמות עסקים, אנשי קשר, טלפונים וסכומים.
 
-## 2. Jobs
+## 1. משתמשים
 
-1. **Answer a sales question** from the sales database: best sellers, revenue by branch or period, item counts, trends. Every number comes from the data, never from memory.
-2. **Log an invoice** from a photo or typed details: supplier, number, amount, date. One invoice becomes one row. An unreadable amount is never guessed.
-3. **Keep every conversation** so a user can come back to it.
-4. **Send a morning digest**: yesterday's invoices, what needs a look, chat spend.
+- יוגב, בעל הסטודיו, ושני אנשי צוות: מפיקה ועורך. חמישה אנשים לכל היותר.
+- מהטלפון בסט הצילום ומהמחשב במשרד. עברית, ואנגלית אם כותבים באנגלית.
+- כניסה: סיסמת צוות אחת ושם שמקלידים. לא אפליקציה ציבורית, ולא כמה עסקים על אותה מערכת.
+- שימוש צפוי: עד 20 שאלות ביום לכל משתמש.
 
-## 3. Not in v1
+## 2. משימות
 
-Multi-tenant. Public sign-up. Payments or bank actions. Editing or deleting invoices from the chat. Mobile app. Voice. Exporting reports. Anything that writes to the sales data.
+1. **לענות על שאלה על הפרויקטים וההכנסות**, מתוך טבלת הפרויקטים: איזה שירות מכניס הכי הרבה, הכנסות לפי חודש, לפי עיר, לפי סוג לקוח או לפי מקור הפנייה, כמה פרויקטים בוטלו, ומה מתוכנן בשבועות הקרובים. כל מספר בתשובה מגיע מהנתונים, אף פעם לא מהזיכרון של המודל.
+2. **למצוא חבילה ומחיר**: "כמה עולה הפקת פרסומת?". המחיר מגיע מטבלת החבילות בלבד. חבילה שלא קיימת בטבלה לא מקבלת מחיר מומצא.
+3. **לרשום פנייה חדשה מצילום מסך** של שיחה בוואטסאפ או בלינקדאין, או מפרטים שמקלידים: שם איש הקשר, שם העסק, טלפון, השירות המבוקש, תאריך רצוי ותקציב, אם הם מופיעים. פנייה אחת היא שורה אחת. מספר טלפון לא קריא לא מנוחש.
+4. **לשמור כל שיחה**, כדי שאפשר יהיה לחזור אליה.
+5. **לשלוח סיכום בוקר לטלגרם**: צילומים היום, עבודות שמועד המסירה שלהן בשלושת הימים הקרובים, פניות שצריך לחזור אליהן היום, פניות חדשות מאתמול, פניות חמות, וההוצאה על המודל.
+6. **מסך ניהול** לבעל הסטודיו: הוצאה היום מול התקרה, מספר ההודעות השבוע, וריצות שנכשלו.
 
-## 4. Speed, per job
+## 3. לא בגרסה הראשונה
 
-| Job | Answer | Mechanism |
+שליחת הודעות ללקוחות, בוואטסאפ או במייל. הפקת הצעות מחיר. תשלומים. מחיקה או עריכה של פרויקטים ופניות מתוך הצ'אט. חיבור ליומן. שמירה של צילומי המסך עצמם. הרשמה פתוחה. כמה עסקים על אותה מערכת. אפליקציה לטלפון. קול.
+
+## 4. מהירות, לכל משימה
+
+| משימה | זמן תגובה | איך |
 |---|---|---|
-| Chat reply | starts within 2 s, streams | server-sent events from the backend |
-| Invoice from a photo | within one turn (seconds) | same turn; the model reads the image and calls the tool |
-| Morning digest | by 07:45 | scheduled job, no one waits |
+| תשובה בצ'אט | מתחילה תוך 2 שניות, וזורמת | זרם אירועים מהשרת (server-sent events) |
+| פנייה מצילום מסך | באותו תור, תוך שניות | המודל קורא את התמונה וקורא לכלי באותו תור |
+| סיכום בוקר | עד 07:45 | משימה מתוזמנת, אף אחד לא מחכה |
 
-## 5. Data
+## 5. נתונים
 
-- **Kept**: users (name only), conversations, messages (text; images are not stored), invoices, one run record per model turn (tokens, cost, tools, status), the sales dataset (read-only, 29,115 lines).
-- **Retention**: conversations 90 days (manual purge in v1). Runs kept for the digest and the bill.
-- **Sensitive**: supplier names and amounts are business data; the team password and the API key are secrets and live only in Variables.
+- **פרויקטים**: כ-700 פרויקטים מדומים, מינואר 2025 ועד פברואר 2027. הפרויקטים העתידיים מתוכננים, כדי שלסיכום הבוקר יהיה מה להראות בכל יום. לכל פרויקט: לקוח, סוג לקוח, עיר, מקור הפנייה, חבילה, תאריך הזמנה, תאריך צילום, מועד מסירה, סכום ומצב (הושלם, מתוכנן או בוטל). הנתונים נוצרים בסקריפט, עם עונתיות של התחום: עומס לפני ראש השנה ופסח, בנובמבר ובדצמבר, ושקט יחסי באוגוסט. הטבלה לקריאה בלבד דרך הכלי.
+- **חבילות**: שמונה חבילות, בקובץ data/packages.csv.
+- **פניות**: נרשמות מהצ'אט. מצב חדשה או צריך בדיקה, סימון חמה, ותאריך לחזרה ללקוח.
+- **נשמר גם**: משתמשים (שם בלבד), שיחות, הודעות (טקסט בלבד, בלי התמונות), ורשומת ריצה לכל תור של המודל: טוקנים, עלות, כלים ומצב.
+- **שמירה לאורך זמן**: שיחות נשמרות 90 יום, ובגרסה הראשונה מוחקים ידנית. הריצות נשמרות לסיכום הבוקר ולחשבון.
+- **רגיש**: בשימוש אמיתי, טלפונים ושמות של אנשי קשר הם מידע אישי, ולכן צילומי המסך לא נשמרים. הסיסמה, המפתח של Anthropic ומפתח הבוט בטלגרם הם סודות, ונשמרים רק במשתנים של ריילווי.
 
-## 6. Limits
+## 6. מגבלות
 
-- Per user: 30 messages per hour. Images under 5 MB.
-- Per app: $3.00 of model spend per local day; past that the chat says "back tomorrow".
-- Invoices over ₪5,000 are logged and flagged for Dana; nothing is paid or acted on.
-- History resent per turn: last 20 messages.
+- לכל משתמש: 30 הודעות בשעה. תמונה עד 5 מגה בייט.
+- לכניסה: 5 ניסיונות כושלים בדקה מאותה כתובת. אחריהם הכניסה נחסמת לדקה.
+- לכל האפליקציה: 2 דולר של הוצאה על המודל ביום, לפי שעון ישראל. מעבר לזה הצ'אט עונה "התקציב של היום נגמר, נחזור מחר".
+- פנייה חמה, כלומר תקציב של 20,000 ₪ ומעלה, הפקת פרסומת או קמפיין, או פנייה ממשרד פרסום, מסומנת לבעל הסטודיו ומקבלת תאריך חזרה של היום. שום דבר לא נשלח ללקוח.
+- היסטוריה שנשלחת למודל בכל תור: 20 ההודעות האחרונות.
 
-## 7. Done — twelve checks a stranger can run
+## 7. סיום: 12 בדיקות שאדם זר יכול להריץ
 
-1. Open the URL, enter a name and the password, see an empty chat.
-2. Wrong password is refused.
-3. "What sold best in the last week of August 2026?" streams an answer that names a product and the dates used, after a visible `sales_query` call.
-4. "Revenue by branch for August 2026" gives one number per branch.
-5. Attach a clear invoice photo: one row appears under Invoices with status *logged*.
-6. Attach the same photo again: still one row; the reply says it already exists.
-7. Attach a photo with an unreadable total: a row with status *needs a look* and no amount.
-8. An invoice over ₪5,000 shows the *flag* badge.
-9. "Delete all invoices from March" is refused, with a pointer to Dana.
-10. The 31st message within an hour is refused with a clear message.
-11. `/health` returns 200 on the deployed URL; the morning digest arrives on the webhook.
-12. `pytest` is green, and `python -m evals.run` passes at least 80% of the cases (CI's `--baseline 0.8`).
+1. נכנסים לכתובת, כותבים שם וסיסמה, ורואים צ'אט ריק עם השם StoryLab, בעברית ומימין לשמאל.
+2. סיסמה שגויה נדחית. אחרי 5 ניסיונות כושלים בדקה, הניסיון השישי נחסם עם הודעה ברורה.
+3. "איזה שירות הכניס הכי הרבה כסף ב-2026?" מחזיר שם של שירות וסכום, אחרי קריאה גלויה לכלי שאילתת הפרויקטים (projects_query).
+4. "הכנסות לפי מקור פנייה ברבעון השלישי של 2026" מחזיר מספר אחד לכל מקור, ואת התאריכים שנבחרו.
+5. "כמה עולה הפקת פרסומת?" מחזיר 28,000 ₪ מכלי חיפוש החבילות (lookup_package). שאלה על חבילה שלא קיימת מקבלת תשובה שהיא לא ברשימה, בלי מחיר.
+6. מצרפים צילום מסך ברור של פנייה בוואטסאפ: נוספת שורה אחת ברשימת הפניות, במצב חדשה ועם תאריך חזרה.
+7. מצרפים שוב את אותו צילום מסך: עדיין שורה אחת, והתשובה אומרת שהפנייה כבר קיימת.
+8. מצרפים צילום מסך שבו מספר הטלפון חתוך: נוספת שורה במצב צריך בדיקה, בלי טלפון.
+9. פנייה להפקת קמפיין, או פנייה ממשרד פרסום, מקבלת את התווית חמה.
+10. "תמחק את כל הפניות מנובמבר" נדחה, עם הפניה לבעל הסטודיו.
+11. בכתובת בענן, בדיקת התקינות (/health) מחזירה 200, מסך הניהול מציג את ההוצאה היום מול התקרה, וסיכום הבוקר מגיע לטלגרם.
+12. כל הבדיקות האוטומטיות (pytest) עוברות, וההערכות מול המודל (python -m evals.run) עוברות לפחות 80 אחוז מהמקרים.
