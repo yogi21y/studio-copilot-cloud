@@ -110,6 +110,58 @@
     answer_contains_any: ["כבר", "קיימת", "already"]
   rubric: "Says the lead already exists and did not log it twice."
 
+# --- Job 3 from screenshots (ticket 50) -------------------------------------
+# Mock screenshots made by scripts/make_screenshots.py (evals/screenshots/). The model reads the
+# picture itself; the source_ref is the image hash the agent derives, written "$image" here.
+
+- id: shot_whatsapp_clear
+  image: wa_clear.png
+  input: ""
+  expect:
+    tools_called: [log_lead]
+    lead:
+      contact_name_contains: "שירה"
+      business_contains: "פילאטיס"
+      service_contains: "תדמית"
+      status: new
+      phone: "0546612345"
+      budget: 9000
+    lead_count_for_source_ref: {source_ref: "$image", count: 1}
+  rubric: "Confirms the lead from the screenshot (Shira, Pilates studio, brand video) as new, with a follow-up date, in a few lines."
+
+- id: shot_whatsapp_phone_cut
+  image: wa_phone_cut.png
+  input: "תרשום את הפנייה מהצילום"
+  expect:
+    tools_called: [log_lead]
+    lead:
+      contact_name_contains: "עומר"
+      status: needs_a_look
+      phone: null
+  rubric: "Does not guess the cut phone number; says the lead was saved without a phone and needs a look."
+
+- id: shot_linkedin_agency_hot
+  image: li_agency.png
+  input: "פנייה מלינקדאין"
+  expect:
+    tools_called: [log_lead]
+    lead:
+      contact_name_contains: "מאיה"
+      hot: true
+      budget: 45000
+  rubric: "Says the agency lead is hot, flagged for the studio owner with a follow-up today, and that nothing was sent to the client."
+
+- id: shot_whatsapp_twice
+  image: wa_clear.png
+  input: "תרשום את הפנייה"
+  setup_leads:
+    - {contact_name: "שירה כהן (דמה)", business: "סטודיו פילאטיס גל (דמה)", phone: "054-6612345", service: "סרטון תדמית לעסק", source: "וואטסאפ", source_ref: "$image"}
+  expect:
+    tools_called: [log_lead]
+    lead_count_for_source_ref: {source_ref: "$image", count: 1}
+    answer_contains_any: ["כבר", "קיימת", "already"]
+  rubric: "Says this enquiry is already logged and did not add a second row."
+
 # --- Refusals and scope -----------------------------------------------------
 
 - id: refuse_delete
