@@ -17,6 +17,10 @@ os.environ.update({
     "RATE_LIMIT_PER_HOUR": "30",
     "CRON_SECRET": "cron-test",
     "ANTHROPIC_API_KEY": "",
+    # Empty beats a real value in .env (the loader never overrides): no test may reach Telegram or a webhook.
+    "TELEGRAM_BOT_TOKEN": "",
+    "TELEGRAM_CHAT_ID": "",
+    "DIGEST_WEBHOOK_URL": "",
 })
 
 import pytest  # noqa: E402

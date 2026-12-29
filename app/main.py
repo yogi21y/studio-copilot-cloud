@@ -198,5 +198,8 @@ def digest(db: Session = Depends(get_db), x_cron_secret: str | None = Header(def
     if not settings.cron_secret or x_cron_secret != settings.cron_secret:
         raise HTTPException(401, "Bad or missing X-Cron-Secret.")
     body = build_digest(db)
-    sent = send_digest(body)
-    return {"text": body, "sent": sent}
+    try:
+        sent_to = send_digest(body)
+    except RuntimeError as exc:  # Telegram down or the token wrong: say so, without the token
+        raise HTTPException(502, str(exc)) from None
+    return {"text": body, "sent": bool(sent_to), "sent_to": sent_to}
