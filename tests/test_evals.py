@@ -43,3 +43,30 @@ def test_lead_grading():
     assert evals_run.grade_facts(case, good) == []
     bad = {**good, "leads": [{**good["leads"][0], "phone": "0521234567", "status": "new"}]}
     assert len(evals_run.grade_facts(case, bad)) == 2
+
+
+def test_screenshot_cases_have_their_images_and_send_them(client):
+    """Ticket 50: every case's screenshot exists, is a PNG under the upload limit, and reaches the model."""
+    import yaml
+
+    cases = yaml.safe_load((evals_run.HERE / "cases.yaml").read_text(encoding="utf-8"))
+    shots = [c for c in cases if c.get("image")]
+    assert len(shots) >= 3
+    for c in shots:
+        path = evals_run.SCREENSHOTS / c["image"]
+        assert path.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n" and path.stat().st_size < 5 * 1024 * 1024, c["id"]
+    fake = FakeModelClient()
+    result = evals_run.run_case(shots[0], fake)
+    sent = fake.last_messages[-1]["content"]
+    assert any(block.get("type") == "image" for block in sent)
+    assert result["image_ref"].startswith("img_")
+
+
+def test_same_image_setup_uses_the_agent_ref(client):
+    fake = FakeModelClient()
+    case = {"id": "t", "image": "wa_clear.png", "input": "",
+            "setup_leads": [{"contact_name": "שירה (דמה)", "phone": "0546612345", "source_ref": "$image"}],
+            "expect": {"lead_count_for_source_ref": {"source_ref": "$image", "count": 1}}}
+    result = evals_run.run_case(case, fake)
+    assert result["leads"][0]["source_ref"] == result["image_ref"]
+    assert evals_run.grade_facts(case, result) == []

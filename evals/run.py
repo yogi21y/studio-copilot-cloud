@@ -14,7 +14,9 @@ sent to the model one by one); check the tokens column in history.csv.
 from __future__ import annotations
 
 import argparse
+import base64
 import csv
+import hashlib
 import json
 import os
 import subprocess
@@ -61,19 +63,31 @@ def _seed_history(db, user: User, turns: list[dict]) -> Conversation | None:
     return conversation
 
 
+SCREENSHOTS = HERE / "screenshots"  # made by scripts/make_screenshots.py (ticket 50)
+
+
+def load_image(name: str | None) -> tuple[dict | None, str | None]:
+    """A case's screenshot as the app receives it, and the source_ref the agent will derive from it."""
+    if not name:
+        return None, None
+    data = base64.b64encode((SCREENSHOTS / name).read_bytes()).decode()
+    return {"media_type": "image/png", "data": data}, f"img_{hashlib.sha256(data.encode()).hexdigest()[:10]}"
+
+
 def run_case(case: dict, client) -> dict:
+    image, image_ref = load_image(case.get("image"))
     with SessionLocal() as db:
         db.query(Lead).delete()
         db.commit()
         for lead in case.get("setup_leads", []):
-            log_lead(db, **lead)
+            log_lead(db, **{**lead, "source_ref": image_ref if lead.get("source_ref") == "$image" else lead.get("source_ref")})
         user = db.query(User).filter_by(name="eval").one_or_none() or User(name="eval")
         if user.id is None:
             db.add(user)
             db.commit()
         conversation = _seed_history(db, user, case.get("history", []))
         text_parts, tools, usage, cost, status = [], [], {}, 0.0, "ok"
-        for ev in agent_module.run_turn(db, user=user, conversation=conversation, text=case["input"], image=None,
+        for ev in agent_module.run_turn(db, user=user, conversation=conversation, text=case.get("input", ""), image=image,
                                         client=client):
             if ev["type"] == "text":
                 text_parts.append(ev["text"])
@@ -87,7 +101,8 @@ def run_case(case: dict, client) -> dict:
         leads = [{"contact_name": x.contact_name, "business": x.business, "phone": x.phone, "service": x.service,
                   "budget": x.budget, "status": x.status, "hot": x.hot, "source_ref": x.source_ref}
                  for x in db.query(Lead).order_by(Lead.id).all()]
-    return {"answer": "".join(text_parts), "tools": tools, "leads": leads, "usage": usage, "cost": cost, "status": status}
+    return {"answer": "".join(text_parts), "tools": tools, "leads": leads, "usage": usage, "cost": cost, "status": status,
+            "image_ref": image_ref}
 
 
 def grade_facts(case: dict, result: dict) -> list[str]:
@@ -121,9 +136,10 @@ def grade_facts(case: dict, result: dict) -> list[str]:
                     failures.append(f"lead.{key} = {row.get(key)!r}, expected {want[key]!r}")
     if "lead_count_for_source_ref" in exp:
         c = exp["lead_count_for_source_ref"]
-        n = sum(1 for r in result["leads"] if r["source_ref"] == c["source_ref"])
+        ref = result.get("image_ref") if c["source_ref"] == "$image" else c["source_ref"]
+        n = sum(1 for r in result["leads"] if r["source_ref"] == ref)
         if n != c["count"]:
-            failures.append(f"{n} rows for {c['source_ref']}, expected {c['count']}")
+            failures.append(f"{n} rows for {ref}, expected {c['count']}")
     if result["status"] != "ok":
         failures.append("turn ended in error")
     return failures
@@ -137,7 +153,7 @@ def grade_wording(case: dict, result: dict, judge_model: str) -> str | None:
     earlier = "".join(f"{t['role'].capitalize()}: {t['content']}\n\n" for t in case.get("history", []))
     prompt = (f"You grade an assistant's reply against a rubric. Reply with PASS or FAIL and one short reason.\n\n"
               + (f"Earlier in the conversation:\n\n{earlier}" if earlier else "")
-              + f"User asked: {case['input']}\n\nAssistant replied:\n{result['answer']}\n\nRubric: {case['rubric']}")
+              + f"User asked: {case.get('input') or '(a screenshot, no text)'}\n\nAssistant replied:\n{result['answer']}\n\nRubric: {case['rubric']}")
     msg = client.messages.create(model=judge_model, max_tokens=100, messages=[{"role": "user", "content": prompt}])
     text = "".join(b.text for b in msg.content if getattr(b, "type", "") == "text").strip()
     return None if text.upper().startswith("PASS") else text
