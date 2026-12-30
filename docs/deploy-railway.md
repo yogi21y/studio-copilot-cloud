@@ -1,6 +1,6 @@
-# Deploying Bakery Copilot on Railway
+# Deploying StoryLab Copilot on Railway
 
-How to put this app on Railway from nothing, where every secret goes, and the Railway CLI commands for the first deploy and for day two. `architecture.md` ("Hosting", "Secrets") records the decisions; `runbook.md` is for when it breaks; this file is the walkthrough. It describes the project as it runs on 2026-10-27, with Railway CLI 5.71.
+How to put this app on Railway from nothing, where every secret goes, and the Railway CLI commands for the first deploy and for day two. `architecture.md` ("Hosting", "Secrets") records the decisions; `runbook.md` is for when it breaks; this file is the walkthrough. It describes the project as it runs on 2026-12-30, with Railway CLI 5.91. The project started from the Bakery Copilot template; the problems met while deploying it are in `docs/lessons-learned.md`.
 
 Commands are written for macOS and Linux (zsh or bash). On Windows, use PowerShell 7: the `railway`, `git`, `gh` and `npm` commands run there unchanged, and wherever Windows differs, a **Windows (PowerShell)** block follows the macOS and Linux one. Command Prompt (`cmd.exe`) is not covered, because it keeps single quotes as part of a value.
 
@@ -9,7 +9,7 @@ Commands are written for macOS and Linux (zsh or bash). On Windows, use PowerShe
 | Service | What it is | Built from | Runs |
 |---|---|---|---|
 | `web` | the UI and the API, one FastAPI process | this repo, by Railway's Railpack builder from `requirements.txt` and `.python-version` (3.12); no Dockerfile | `uvicorn app.main:app --host 0.0.0.0 --port $PORT`; health check `GET /health`, 120 s; restarts on failure, 5 retries |
-| `digest` | the morning digest, a cron service | the same repo and the same build | `python -m app.digest` at `30 4 * * *` UTC (07:30 Israel in summer, 06:30 in winter); exits in seconds; never restarts |
+| `digest` | the morning digest, a cron service | the same repo and the same build | `python -m app.digest` at `0 5 * * *` UTC (07:00 Israel in winter, 08:00 in summer); exits in seconds; never restarts |
 | `Postgres` | Railway's Postgres plugin on a 500 MB volume | Railway | hands out `DATABASE_URL`; the app rewrites `postgresql://` to `postgresql+psycopg://` itself |
 
 Three places hold the configuration, and they do not overlap:
@@ -30,7 +30,7 @@ Three places hold the configuration, and they do not overlap:
 
 Accounts:
 
-- A GitHub account that can administer the repo (`MaceTenth/bakery-copilot`).
+- A GitHub account that can administer the repo (`yogi21y/studio-copilot-cloud`).
 - A Railway account. The Hobby plan covers the $4 to $6 a month this needs (README, "Cost").
 - An Anthropic Console account with an API key from https://platform.claude.com/settings/keys. The model bill is separate from Railway's.
 
@@ -38,7 +38,7 @@ Tools on your machine:
 
 | Tool | Why | macOS | Windows | Check |
 |---|---|---|---|---|
-| Railway CLI 5.71 or newer | everything below | `brew install railway` | `scoop install railway` (below) | `railway --version` |
+| Railway CLI 5.71 or newer | everything below | `brew install railway` | `npm install -g @railway/cli` (below) | `railway --version` |
 | Node.js LTS and npm | only so the CLI can evaluate `.railway/railway.ts` | `brew install node` | `winget install OpenJS.NodeJS.LTS` | `node --version` |
 | Python 3.12 | `pytest -q` before you deploy | `brew install python@3.12` | `winget install Python.Python.3.12` | `python3 --version`; on Windows `py -3.12 --version` |
 | Git | the repo | comes with Xcode's command line tools | `winget install Git.Git` | `git --version` |
@@ -49,15 +49,14 @@ Tools on your machine:
 
 On Linux, take Python, Node and Git from the distribution, and the CLI from npm (`npm i -g @railway/cli`, Node 16 or newer) or Railway's script (`bash <(curl -fsSL railway.com/install.sh)`).
 
-**Windows (PowerShell).** Scoop is the route Railway documents for Windows. In a regular PowerShell window, not one run as administrator:
+**Windows (PowerShell).** This project installs the CLI with npm, one of Railway's documented routes: Node.js is needed anyway to evaluate `.railway/railway.ts`, so npm saves installing Scoop as well. In a regular PowerShell window, not one run as administrator:
 
 ```powershell
 Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
-Invoke-RestMethod -Uri https://get.scoop.sh | Invoke-Expression
-scoop install railway
+npm install -g @railway/cli
 ```
 
-The first line lets PowerShell run local scripts, which Scoop's installer and the Python virtual environment's activation script both need; it applies to your user only. Open a new window afterwards so `railway`, `py` and `node` are on the PATH. WSL also works: inside it, follow the Linux instructions.
+The first line lets PowerShell run local scripts, which npm's `railway.ps1` shim and the Python virtual environment's activation script both need; it applies to your user only. With the npm install, `railway config plan` needs one more line in each window, see step 5. Open a new window afterwards so `railway`, `py` and `node` are on the PATH. WSL also works: inside it, follow the Linux instructions.
 
 Then sign in, on any system:
 
@@ -71,15 +70,16 @@ It opens the browser. On a machine without one, `railway login --browserless` pr
 
 ### 3.1 The secrets
 
-Six names are secrets or carry one. Their values live in Railway's Variables tab and nowhere else: not in `.env.example`, not in `railway.ts`, not in a commit message, not in a chat with Claude Code (practice.md, "Never").
+Seven names are secrets or carry one. Their values live in Railway's Variables tab and nowhere else: not in `.env.example`, not in `railway.ts`, not in a commit message, not in a chat with Claude Code (practice.md, "Never").
 
 | Name | What it is | Where the value comes from | Set on |
 |---|---|---|---|
-| `APP_PASSWORD` | the one team password everyone types at login (spec.md §1); compared byte for byte in `app/auth.py` | chosen by Dana | `web`; `digest` by reference |
+| `APP_PASSWORD` | the one team password everyone types at login (spec.md §1); compared byte for byte in `app/auth.py` | chosen by the studio owner | `web`; `digest` by reference |
 | `APP_SECRET` | signs the session cookie; 32+ random characters | generated, section 3.4 | `web`; `digest` by reference |
 | `ANTHROPIC_API_KEY` | the model key | https://platform.claude.com/settings/keys | `web`; `digest` by reference; optionally a second copy as a GitHub Actions secret so CI runs the evals |
 | `CRON_SECRET` | guards `POST /internal/digest`, the by-hand way to run the digest (header `X-Cron-Secret`); without it that endpoint always answers 401 | generated, section 3.4 | `web`; `digest` by reference |
 | `DATABASE_URL` | the Postgres connection string, password included | Railway's plugin; never typed. Set as the reference `${{Postgres.DATABASE_URL}}` | `web` and `digest` |
+| `TELEGRAM_BOT_TOKEN` | the bot that sends the morning digest; `TELEGRAM_CHAT_ID` (not a secret) says which chat receives it | @BotFather in Telegram (README, "Telegram"); the chat id from the bot's `getUpdates` | `web`; `digest` by reference |
 | `DIGEST_WEBHOOK_URL` | optional. A Slack- or Telegram-style incoming webhook that receives `{"text": ...}`. The URL itself is the credential | the chat tool's "incoming webhook" settings | `digest`; also `web` if `/internal/digest` should post |
 
 Why the digest references a password and a key it never uses: `app/config.py` refuses to start in production without `APP_PASSWORD`, `APP_SECRET` and `ANTHROPIC_API_KEY`, and the digest imports the same settings. A reference (`${{web.APP_SECRET}}`) keeps one value in one place, so rotating it on `web` rotates it everywhere.
@@ -90,15 +90,15 @@ Optional in the code (`app/config.py` has the same defaults), but set them anywa
 
 | Name | Production value | Meaning |
 |---|---|---|
-| `APP_ENV` | `production` | turns on the startup check for the three secrets and the `secure` flag on the cookie. Without it a missing `APP_PASSWORD` silently becomes `bakery` and a missing `APP_SECRET` becomes a new random value on every start, which signs everyone out at each deploy |
+| `APP_ENV` | `production` | turns on the startup check for the three secrets and the `secure` flag on the cookie. Without it a missing `APP_PASSWORD` silently becomes `storylab` and a missing `APP_SECRET` becomes a new random value on every start, which signs everyone out at each deploy |
 | `MODEL` | `claude-opus-5-5` | the chat model. Change it only with an eval run before and after (practice.md) |
 | `MODEL_EFFORT` | `medium` | `low`, `medium` or `high` |
 | `HISTORY_LIMIT` | `20` | messages resent per turn |
 | `RATE_LIMIT_PER_HOUR` | `30` | per user |
-| `DAILY_CAP_USD` | `3.00` | hard stop for the whole app per local day; raise it only with Dana's agreement (runbook) |
-| `MAX_UPLOAD_MB` | `5` | invoice photo size |
+| `DAILY_CAP_USD` | `2.00` | hard stop for the whole app per local day; raise it only with the studio owner's agreement (runbook). Without it a service falls back to `3.00`, so the digest references it too |
+| `MAX_UPLOAD_MB` | `5` | screenshot size |
 | `TIMEZONE` | `Asia/Jerusalem` | the local day for the cap, and which day the digest calls "yesterday" |
-| `PYTHONUNBUFFERED` | `1` | so `print` reaches Railway's logs at once; the digest's six lines depend on it |
+| `PYTHONUNBUFFERED` | `1` | so `print` reaches Railway's logs at once; the digest's lines depend on it |
 | `MAX_TOKENS` | not set (2048) | model output cap |
 | `SESSION_HOURS` | not set (72) | cookie lifetime |
 
@@ -106,8 +106,8 @@ Never set on Railway: `MODEL_PROVIDER` (tests only; `fake` answers with scripted
 
 ### 3.3 What is set on which service
 
-- **web**: `APP_ENV`, `APP_PASSWORD`, `APP_SECRET`, `ANTHROPIC_API_KEY`, `CRON_SECRET`, `DATABASE_URL` (reference), `MODEL`, `MODEL_EFFORT`, `HISTORY_LIMIT`, `RATE_LIMIT_PER_HOUR`, `DAILY_CAP_USD`, `MAX_UPLOAD_MB`, `TIMEZONE`, `PYTHONUNBUFFERED`. Optional: `DIGEST_WEBHOOK_URL`.
-- **digest**: `APP_ENV`, `APP_PASSWORD`, `APP_SECRET`, `ANTHROPIC_API_KEY`, `CRON_SECRET`, `MODEL`, `TIMEZONE`, each as `${{web.NAME}}`; `DATABASE_URL` as `${{Postgres.DATABASE_URL}}`; `PYTHONUNBUFFERED=1` as a plain value. Optional: `DIGEST_WEBHOOK_URL` as a plain value.
+- **web**: `APP_ENV`, `APP_PASSWORD`, `APP_SECRET`, `ANTHROPIC_API_KEY`, `CRON_SECRET`, `DATABASE_URL` (reference), `MODEL`, `MODEL_EFFORT`, `HISTORY_LIMIT`, `RATE_LIMIT_PER_HOUR`, `DAILY_CAP_USD`, `MAX_UPLOAD_MB`, `TIMEZONE`, `PYTHONUNBUFFERED`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`. Optional: `DIGEST_WEBHOOK_URL`.
+- **digest**: `APP_ENV`, `APP_PASSWORD`, `APP_SECRET`, `ANTHROPIC_API_KEY`, `CRON_SECRET`, `MODEL`, `TIMEZONE`, `DAILY_CAP_USD`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, each as `${{web.NAME}}`; `DATABASE_URL` as `${{Postgres.DATABASE_URL}}`; `PYTHONUNBUFFERED=1` as a plain value. Optional: `DIGEST_WEBHOOK_URL` as a plain value.
 - **Postgres**: nothing to set. Railway manages its own variables.
 
 ### 3.4 Entering secrets without leaking them
@@ -152,7 +152,7 @@ Start from a clean clone of `main` with `pytest -q` green, signed in to Railway 
 ### Step 1: project and database
 
 ```bash
-railway init --name bakery-copilot
+railway init --name storylab-copilot
 railway add --database postgres
 ```
 
@@ -160,13 +160,13 @@ railway add --database postgres
 
 ### Step 2: let Railway's GitHub app see the repo
 
-Open https://github.com/apps/railway-app/installations/new (the same page as Railway → Account Settings → Integrations → GitHub → Configure). Pick the account that owns the repo, choose **Only select repositories** → `bakery-copilot`, save.
+Open https://github.com/apps/railway-app/installations/new (the same page as Railway → Account Settings → Integrations → GitHub → Configure). Pick the account that owns the repo, choose **Only select repositories** → `studio-copilot-cloud`, save.
 
-Do this before step 3. A service created while the app has no access keeps the repo as its source but gets no push trigger, and installing the app later does not add one: builds from GitHub fail with `Repository "MaceTenth/bakery-copilot" not found or is not accessible`, and a push to `main` deploys nothing, silently. If the services already exist, reconnect each one once the app has access; the command creates the trigger and starts a build of `main` at once:
+Do this before step 3. A service created while the app has no access keeps the repo as its source but gets no push trigger, and installing the app later does not add one: builds from GitHub fail with `Repository "yogi21y/studio-copilot-cloud" not found or is not accessible`, and a push to `main` deploys nothing, silently. If the services already exist, reconnect each one once the app has access; the command creates the trigger and starts a build of `main` at once:
 
 ```bash
-railway service source connect --repo MaceTenth/bakery-copilot --branch main --service web
-railway service source connect --repo MaceTenth/bakery-copilot --branch main --service digest
+railway service source connect --repo yogi21y/studio-copilot-cloud --branch main --service web
+railway service source connect --repo yogi21y/studio-copilot-cloud --branch main --service digest
 ```
 
 Step 6 has the workaround for a repo the app cannot see at all (`railway up`).
@@ -174,8 +174,8 @@ Step 6 has the workaround for a repo the app cannot see at all (`railway up`).
 ### Step 3: the two services
 
 ```bash
-railway add --service web --repo MaceTenth/bakery-copilot --branch main
-railway add --service digest --repo MaceTenth/bakery-copilot --branch main
+railway add --service web --repo yogi21y/studio-copilot-cloud --branch main
+railway add --service digest --repo yogi21y/studio-copilot-cloud --branch main
 ```
 
 Each starts a build at once. That first deploy fails or boots in local mode (no variables yet); ignore it. The next deploy replaces it.
@@ -186,7 +186,7 @@ On `web`, the plain values first. These lines work as they are in zsh, bash and 
 
 ```bash
 railway variable set --service web --skip-deploys APP_ENV=production MODEL=claude-opus-5-5 MODEL_EFFORT=medium
-railway variable set --service web --skip-deploys HISTORY_LIMIT=20 RATE_LIMIT_PER_HOUR=30 DAILY_CAP_USD=3.00
+railway variable set --service web --skip-deploys HISTORY_LIMIT=20 RATE_LIMIT_PER_HOUR=30 DAILY_CAP_USD=2.00
 railway variable set --service web --skip-deploys MAX_UPLOAD_MB=5 TIMEZONE=Asia/Jerusalem PYTHONUNBUFFERED=1
 railway variable set --service web --skip-deploys 'DATABASE_URL=${{Postgres.DATABASE_URL}}'
 ```
@@ -219,6 +219,8 @@ On `digest`, references only, plus the unbuffered flag. Again the same in every 
 railway variable set --service digest --skip-deploys 'APP_ENV=${{web.APP_ENV}}' 'APP_PASSWORD=${{web.APP_PASSWORD}}'
 railway variable set --service digest --skip-deploys 'APP_SECRET=${{web.APP_SECRET}}' 'ANTHROPIC_API_KEY=${{web.ANTHROPIC_API_KEY}}'
 railway variable set --service digest --skip-deploys 'CRON_SECRET=${{web.CRON_SECRET}}' 'MODEL=${{web.MODEL}}' 'TIMEZONE=${{web.TIMEZONE}}'
+railway variable set --service digest --skip-deploys 'DAILY_CAP_USD=${{web.DAILY_CAP_USD}}'
+railway variable set --service digest --skip-deploys 'TELEGRAM_BOT_TOKEN=${{web.TELEGRAM_BOT_TOKEN}}' 'TELEGRAM_CHAT_ID=${{web.TELEGRAM_CHAT_ID}}'
 railway variable set --service digest --skip-deploys 'DATABASE_URL=${{Postgres.DATABASE_URL}}' PYTHONUNBUFFERED=1
 ```
 
@@ -246,7 +248,16 @@ railway config plan
 railway config apply --yes
 ```
 
-The three lines are the same in PowerShell. `npm install` runs once per machine and installs the `railway` npm package the CLI needs to evaluate `.railway/railway.ts`; it stays under `.railway/` so Railpack keeps seeing a Python project, and `node_modules` is gitignored. `plan` prints the difference between the file and the project; `apply` makes the project match: both start commands, the `/health` check with its 120 s timeout, the restart policies, the digest's schedule, region `iad`, one replica each, the volume. Run `plan` again and it says "already up to date".
+The three lines are the same in PowerShell. `npm install` runs once per machine and installs the `railway` npm package the CLI needs to evaluate `.railway/railway.ts`; it stays under `.railway/` so Railpack keeps seeing a Python project, and `node_modules` is gitignored. `plan` prints the difference between the file and the project; `apply` makes the project match: both start commands, the `/health` check with its 120 s timeout, the restart policies, the digest's schedule, region `ams` (Amsterdam), one replica each, the volume. Run `plan` again and it says "already up to date".
+
+Read every line of `plan` before `apply`. The region must be `ams`, the id Railway itself gives services it creates in Amsterdam: the longer id of the same region makes `plan` propose moving the database and every service, with two destructive changes.
+
+**Windows (PowerShell), CLI installed with npm.** `plan` checks the CLI version by running the program named in the environment variable `_`, or `railway` if it is empty. On Windows that name reaches npm's shim rather than the program, and `plan` fails with "requires Railway CLI 5.42.1" even on a newer CLI. Point it at the real program first, once per window:
+
+```powershell
+$env:_ = "$env:APPDATA\npm\node_modules\@railway\cli\bin\railway.exe"
+railway config plan
+```
 
 Skip this step and `web` starts with Railpack's own guess at a start command, which is wrong for this layout (the app is `app/main.py`, not `main.py`), and `digest` has no schedule, so it runs once and never again.
 
@@ -297,7 +308,7 @@ Invoke-RestMethod https://<your-domain>/health
 Invoke-RestMethod -Method Post -Uri https://<your-domain>/api/login -ContentType 'application/json' -Body '{"name":"Check","password":"wrong"}'
 ```
 
-Now open the URL in a browser, sign in with a name and the real password, ask "What sold best in the last week of August 2026?", attach an invoice, and run through the twelve checks in spec.md §7.
+Now open the URL in a browser, sign in with a name and the real password, ask "How many projects did we have in December 2026?", attach a WhatsApp screenshot from `evals/screenshots`, and run through the twelve checks in spec.md §7.
 
 The digest, off schedule:
 
@@ -307,15 +318,15 @@ railway cron list --service digest
 railway logs --service digest -d -n 20
 ```
 
-`cron run` enqueues the run and returns; it can take a few minutes to show in `cron list`. The log must end with the six digest lines and `[sent to webhook: True]` (or `False` when `DIGEST_WEBHOOK_URL` is not set).
+`cron run` enqueues the run and returns; it can take a few minutes to show in `cron list`. The log must end with the digest and `[sent: telegram]` (or `[sent: nowhere, no Telegram or webhook set]` when neither is configured).
 
-`web`'s first start seeds 29,115 sales rows and 10 suppliers, which can take up to a minute (the health timeout is 120 s). `railway logs --service web -d -n 50` shows it as one line, `seed report: schema_version: 1, suppliers_seeded: 10, sales_seeded: 29115`. Later deploys print `0` for both counts: the seed only fills empty tables.
+`web`'s first start seeds 8 packages and 679 projects, in seconds (the health timeout is 120 s). `railway logs --service web -d -n 50` shows it as one line, `seed report: schema_version: 3, packages_seeded: 8, projects_seeded: 679`. Later deploys print `0` for both counts: the seed only fills empty tables.
 
-Last, if the evals should run in CI: `gh secret set ANTHROPIC_API_KEY --repo MaceTenth/bakery-copilot` asks for the value without echoing it. Without the secret the evals job prints "skipped" and only the tests gate the merge.
+Last, if the evals should run in CI: `gh secret set ANTHROPIC_API_KEY --repo yogi21y/studio-copilot-cloud` asks for the value without echoing it. Without the secret the evals job prints "skipped" and only the tests gate the merge.
 
 ## 5. The same steps in the dashboard
 
-For whoever prefers clicking. Project → **+ New** → **Database** → PostgreSQL. **+ New** → **GitHub Repo** → `bakery-copilot` (this is where the app-access prompt from step 2 appears) → rename the service to `web`; the same again for `digest`. Service → **Variables** → **Raw Editor** → paste `NAME=value` lines, references included → **Deploy** the staged changes from the banner. Until you press it, nothing is applied, and `railway variable list` does not show the staged values. Service → **Settings** → **Networking** → **Generate Domain**.
+For whoever prefers clicking. Project → **+ New** → **Database** → PostgreSQL. **+ New** → **GitHub Repo** → `studio-copilot-cloud` (this is where the app-access prompt from step 2 appears) → rename the service to `web`; the same again for `digest`. Service → **Variables** → **Raw Editor** → paste `NAME=value` lines, references included → **Deploy** the staged changes from the banner. Until you press it, nothing is applied, and `railway variable list` does not show the staged values. Service → **Settings** → **Networking** → **Generate Domain**.
 
 Do not set the start command, health check, cron schedule or restart policy by hand under Settings → Deploy: the file is the record, `railway config plan` reports hand edits as drift, and the next `railway config apply` undoes them. Change the file instead (section 6).
 
@@ -358,10 +369,10 @@ It registers the public key it finds in `~/.ssh` (on Windows, `.ssh` in your use
 Then `railway connect Postgres` opens `psql` through an SSH tunnel (`psql` must be installed locally; on Windows it comes with the PostgreSQL installer from postgresql.org). Without `psql`, run Python inside `web`, which reaches the database over Railway's private network and prints no password:
 
 ```bash
-railway ssh --service web -- python -c "from sqlalchemy import text; from app.db import engine; print(engine.connect().execute(text('select count(*) from sales')).scalar())"
+railway ssh --service web -- python -c "from sqlalchemy import text; from app.db import engine; print(engine.connect().execute(text('select count(*) from projects')).scalar())"
 ```
 
-Expect `29115`. `railway ssh --service web -- python -m app.digest` prints the digest the same way. `railway run --service web -- <command>` is different: it runs the command on your machine with the service's variables, the real key included, so use it for one-off work and never `railway run env`. Its `DATABASE_URL` points at Railway's private network, which your machine cannot reach.
+Expect `679`. `railway ssh --service web -- python -m app.digest` runs the digest the same way; with the Telegram variables set it also sends it, so warn the chat first. `railway run --service web -- <command>` is different: it runs the command on your machine with the service's variables, the real key included, so use it for one-off work and never `railway run env`. Its `DATABASE_URL` points at Railway's private network, which your machine cannot reach.
 
 **A staging environment.** `railway environment new staging --duplicate production` creates copies of the three services with the same variables. Give it its own `APP_PASSWORD`, then `railway config apply --environment staging`. runbook.md's database-restore entry assumes one exists.
 
@@ -372,7 +383,7 @@ Expect `29115`. `railway ssh --service web -- python -m app.digest` prints the d
 | Symptom | Cause | Fix |
 |---|---|---|
 | Build log: `Repository "…" not found or is not accessible` | Railway's GitHub app has no access to the private repo | section 4 step 2; meanwhile `railway up --service web --ci` from a clean `main` |
-| A push to `main` starts no build, although the app has access and the service shows the repo as its source | the service has no push trigger: it was created before the app had access, and the trigger is not added retroactively | `railway service source connect --repo MaceTenth/bakery-copilot --branch main --service web`, and the same for `digest` |
+| A push to `main` starts no build, although the app has access and the service shows the repo as its source | the service has no push trigger: it was created before the app had access, and the trigger is not added retroactively | `railway service source connect --repo yogi21y/studio-copilot-cloud --branch main --service web`, and the same for `digest` |
 | Deploy log: `RuntimeError: Missing required variables in production: APP_PASSWORD, …` | `APP_ENV=production` is set on that service but the named variables are not | set them (on `digest`, as `${{web.NAME}}`), then redeploy |
 | `/health` is 503 with `"problems": ["ANTHROPIC_API_KEY missing"]` | the key is not set on `web`, or was pasted in the dashboard and never deployed | Variables → check → **Deploy**; or `railway redeploy --service web --yes` |
 | `/health` is 503 with `"problems": ["db: …"]` | `DATABASE_URL` is not the reference, or the database service is not named `Postgres` | set `DATABASE_URL=${{Postgres.DATABASE_URL}}` |
@@ -381,14 +392,17 @@ Expect `29115`. `railway ssh --service web -- python -m app.digest` prints the d
 | `railway config plan` keeps reporting `web deploy.restartPolicyType (null → "ON_FAILURE")` | `ON_FAILURE` is Railway's default; declaring it in the file produces a permanent false drift | leave it out; the file sets only `restartPolicyMaxRetries` |
 | Deploy log: `ModuleNotFoundError: No module named 'main'`, or "no start command" | the start command from `railway.ts` was never applied | `railway config apply --yes` |
 | The build uses Python 3.13 | `.python-version` is missing from the repo root | it must be there with `3.12`; Railpack reads it |
-| The first deploy's health check times out | seeding the sales table takes up to a minute | wait for the 120 s timeout; `railway logs --service web -d` shows `sales_seeded: 29115`; later deploys are fast |
-| The digest runs at the wrong hour | cron schedules are UTC | `30 4 * * *` is 07:30 IDT and 06:30 IST; change it in `railway.ts`, plan, apply |
+| The first deploy's health check times out | the first start seeds the data before it answers | wait for the 120 s timeout; `railway logs --service web -d` shows `projects_seeded: 679`; later deploys are fast |
+| The digest runs at the wrong hour | cron schedules are UTC | `0 5 * * *` is 07:00 IST and 08:00 IDT; change it in `railway.ts`, plan, apply |
+| The digest shows a different daily cap from the app | `DAILY_CAP_USD` is missing on `digest`, which then falls back to `3.00` | `railway variable set --service digest 'DAILY_CAP_USD=${{web.DAILY_CAP_USD}}'` |
+| Windows: `railway config plan` says it "requires Railway CLI 5.42.1" on a newer CLI | the version check reaches npm's shim, not the program | set `$env:_` to `railway.exe`, as in step 5 |
+| `railway config plan` wants to move the database and every service | the region in `railway.ts` is a different id from the one Railway gave the services | use the id the services already have (`ams` here); never `apply` a plan with destructive changes you did not intend |
 | `railway logs --service digest` shows nothing for a run | you are reading another deployment, or output was buffered | `railway cron list --service digest` for the run, then `railway logs <deployment-id> --service digest -d`; keep `PYTHONUNBUFFERED=1` |
 | `railway api` answers "Not Authorized" to GitHub queries | the CLI token cannot see the GitHub integration | use the dashboard for anything about repo access |
 | `railway ssh` or `railway connect Postgres`: `No registered SSH keys found` | the database is private, so both go over SSH, and Railway has no key of yours | `railway ssh keys add` (section 6) |
 | `railway ssh`: `Host key verification failed.` | the first connection to `ssh.railway.com` needs a yes, and a script cannot give one | run the same command once in an interactive terminal and answer `yes` |
 | Login refused with the right password | `APP_PASSWORD` carries a stray space, newline or quotes; the comparison is byte for byte | set it again (section 3.4) |
-| Windows: `… cannot be loaded because running scripts is disabled on this system` | PowerShell's default execution policy blocks local scripts (Scoop's installer, `Activate.ps1`) | `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`, once |
+| Windows: `… cannot be loaded because running scripts is disabled on this system` | PowerShell's default execution policy blocks local scripts (npm's `railway.ps1`, `Activate.ps1`) | `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`, once |
 | Windows: `railway`, `py` or `node` "is not recognized" right after installing | the window was opened before the install changed the PATH | open a new PowerShell window |
 | Windows: a `${{...}}` reference arrives empty or as `}` | it was in double quotes, and PowerShell expanded it as a variable | single quotes, as in step 4 |
 | Windows: `curl` prompts for parameters or fails with `Invoke-WebRequest` errors | Windows PowerShell 5.1 maps `curl` to `Invoke-WebRequest` | `Invoke-RestMethod` as in step 7, or `curl.exe` |
@@ -402,7 +416,7 @@ Most commands take `--service`, `--environment`, `--project`, `--json` and `--ye
 | Command | What it does |
 |---|---|
 | `railway login`, `railway logout`, `railway whoami` | sign in (browser; `--browserless` for a code), sign out, who am I |
-| `railway init --name bakery-copilot` | create a project and link this folder to it |
+| `railway init --name storylab-copilot` | create a project and link this folder to it |
 | `railway link` | link this folder to an existing project (`-p`, `-e`, `-s` to pick) |
 | `railway status` | the linked project, environment and service |
 | `railway list` | every project you can see |
@@ -430,9 +444,9 @@ Most commands take `--service`, `--environment`, `--project`, `--json` and `--ye
 | `railway api '<graphql>'` | raw GraphQL against Railway's API; `railway api describe <Type>` prints a type |
 | `railway down --service web --yes`, `railway service delete --service web --yes`, `railway delete` | remove the latest deployment, a service, the project |
 
-## 9. This deployment, as of 2026-10-27
+## 9. This deployment, as of 2026-12-30
 
-- Railway: project `bakery-copilot`, environment `production`, services `web`, `digest` and `Postgres`, region `iad`, with a generated `*.up.railway.app` domain. The address is not in this repo: find it in the dashboard (`web` → Settings → Networking) or with `railway domain list --service web`. `railway config plan` reports no drift.
-- Set and verified: every variable in section 3 on both services, except `DIGEST_WEBHOOK_URL`, so the digest prints to the log only. `/health` answers 200; a wrong password gets 401; an off-schedule digest run completed with exit 0.
-- Deploys from GitHub work: the app was installed on 2026-10-27, both services were reconnected with `railway service source connect` (section 4, step 2, since the first `railway add` had left no push trigger), and the head of `main` then built and deployed from GitHub on both services, with `/health` at 200 afterwards.
-- Not done yet: no `DIGEST_WEBHOOK_URL`, and no `ANTHROPIC_API_KEY` Actions secret, so CI skips the evals.
+- Railway: project `storylab-copilot`, environment `production`, services `web`, `digest` and `Postgres`, region `ams` (Amsterdam), with a generated `*.up.railway.app` domain. The address is not in this repo: find it in the dashboard (`web` → Settings → Networking) or with `railway domain list --service web`. `railway config plan` reports no drift.
+- Set and verified, by name and length only: every variable in section 3 on both services, except `DIGEST_WEBHOOK_URL`. The digest posts to Telegram; the first scheduled run arrived on 2026-12-30 at 07:02 Israel time. `/health` answers 200; a wrong password gets 401, and the sixth in a minute gets 429.
+- Deploys from GitHub work: Railway's GitHub app sees this repo only (**Only select repositories**), and each merge to `main` built and deployed on its own. The twelve checks in spec.md §7 passed on the cloud address on 2026-12-30.
+- Not set on purpose: no `DIGEST_WEBHOOK_URL` (Telegram is enough), and no `ANTHROPIC_API_KEY` Actions secret, so CI skips the evals; they run by hand.
