@@ -1,85 +1,169 @@
-# Bakery Copilot
+# StoryLab Copilot
 
-A chat app for one bakery chain, built the Lesson 9 way: a chat UI, a backend with an agent loop and three tools, Postgres, and a morning digest, all on Railway for a few dollars a month. Staff ask about sales and log supplier invoices from a photo.
+סטורילאב (StoryLab) הוא סטודיו מדומה לתוכן ולפרסום בחיפה. העוזר של הסטודיו הוא צ'אט עם סוכן בינה מלאכותית: הצוות שואל אותו על הפרויקטים וההכנסות, מוצא חבילה ומחיר, ורושם פנייה חדשה מצילום מסך של וואטסאפ או של לינקדאין. כל בוקר נשלח לטלגרם סיכום של היום.
 
-The plan lives in five files: [spec.md](spec.md) (what), [architecture.md](architecture.md) (how and where), [practice.md](practice.md) (how we work), [runbook.md](runbook.md) (when it breaks), [docs/tickets.md](docs/tickets.md) (the work, as issues). `CLAUDE.md` points Claude Code at the first three.
+כל הנתונים בריפו מדומים: שמות עסקים, אנשי קשר, טלפונים וסכומים. ליד כל שם של אדם או עסק כתוב "(דמה)".
 
-## Run it locally
+הפרויקט נבנה מהתבנית של שיעור 9 בקורס, ושומר על אותן ארבע שכבות: מסך, שרת, מודל ומסד נתונים. הוא רץ בענן של ריילווי (Railway), באזור אמסטרדם.
 
-macOS and Linux:
+## מה יש בו
 
-```bash
-cp .env.example .env         # set APP_PASSWORD, APP_SECRET, ANTHROPIC_API_KEY
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+1. צ'אט בעברית, מימין לשמאל, עם תשובה שזורמת תוך כדי כתיבה. אם הדפדפן מוגדר לאנגלית, שאלות הפתיחה מוצגות באנגלית.
+2. שלושה כלים שהסוכן קורא להם, וכל מספר בתשובה מגיע מהם, ואף פעם לא מהזיכרון של המודל:
+   - שאילתת פרויקטים (projects_query): הכנסה, מספר פרויקטים וממוצע, לפי שירות, חבילה, עיר, מקור, חודש ועוד.
+   - חיפוש חבילה (lookup_package): מחיר מתוך טבלת החבילות בלבד. חבילה שלא קיימת לא מקבלת מחיר.
+   - רישום פנייה (log_lead): פנייה מצילום מסך או מטקסט. אותה פנייה פעמיים נשמרת כשורה אחת, וטלפון שלא נקרא לא מנוחש.
+3. סיכום בוקר בטלגרם: צילומים היום, מסירות בשלושת הימים הקרובים, פניות לחזור אליהן, פניות חדשות ופניות חמות, וההוצאה על המודל.
+4. דף ניהול בכתובת admin/ שמציג את ההוצאה היום מול התקרה, את ההודעות של השבוע ואת הריצות שנכשלו.
+5. הגנות: סיסמת צוות אחת, חסימה אחרי חמישה ניסיונות כניסה שגויים בדקה, 30 הודעות בשעה לכל משתמש, ותקרת הוצאה יומית לכל האפליקציה.
+
+## איפה התוכנית
+
+התוכנית כתובה בחמישה קבצים:
+
+| קובץ | מה יש בו |
+|---|---|
+| האפיון (spec.md) | מה בונים, ושתים עשרה בדיקות הסיום |
+| הארכיטקטורה (architecture.md) | איך ואיפה, וטבלת ההחלטות |
+| נוהל העבודה (practice.md) | איך עובדים בריפו |
+| מדריך התקלות (runbook.md) | מה עושים כשמשהו נשבר |
+| הכרטיסים (docs/tickets.md) | העבודה, מחולקת לכרטיסים |
+
+הבעיות שנתקלנו בהן בדרך, והפתרונות שלהן, מתועדות בקובץ הלקחים:
+
+```
+docs/lessons-learned.md
 ```
 
-Windows, in PowerShell 7 with Python 3.12 (`winget install Python.Python.3.12`):
+## הרצה במחשב
+
+צריך פייתון (Python) בגרסה 3.12. בחלונות (Windows), ב-PowerShell:
 
 ```powershell
-Copy-Item .env.example .env  # set APP_PASSWORD, APP_SECRET, ANTHROPIC_API_KEY
+Copy-Item .env.example .env
 py -3.12 -m venv .venv
-.venv\Scripts\Activate.ps1
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m uvicorn app.main:app --reload
+```
+
+במק (macOS) ובלינוקס (Linux):
+
+```bash
+cp .env.example .env
+python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-If PowerShell refuses to run `Activate.ps1` ("running scripts is disabled on this system"), run `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser` once, or skip activation and start each command with `.venv\Scripts\python -m`, for example `.venv\Scripts\python -m uvicorn app.main:app --reload`.
+אחרי ההעתקה, ממלאים בקובץ הסודות שלושה ערכים: סיסמת הצוות (APP_PASSWORD), מפתח לחתימת העוגייה (APP_SECRET) ומפתח של אנתרופיק (ANTHROPIC_API_KEY). את הקובץ הזה לא מכניסים לגיט (Git), והוא כבר מופיע ברשימת הקבצים שגיט מתעלם מהם.
 
-Open http://localhost:8000, type a name and the password. The first start seeds SQLite with the 29,115-line sales dataset and 10 suppliers (a few seconds).
+פותחים בדפדפן את הכתובת:
 
-Try: "What sold best in the last week of August 2026?", "Revenue by branch for August 2026", or attach an invoice photo.
-
-## Tests and evals
-
-```bash
-pip install -r requirements-dev.txt   # once: Playwright for the browser tests in tests/ui
-pytest -q                    # model mocked; seconds; no key needed; tests/ui skip if no browser
-python -m playwright install chromium  # optional: a browser for tests/ui if Chrome is not installed
-python -m evals.run          # real model; one turn per case; appends evals/history.csv
-python -m evals.run --judge  # also grades wording with a cheaper model
+```
+http://localhost:8000
 ```
 
-The same three commands work in PowerShell once `.venv` is active.
+מקלידים שם ואת הסיסמה. בהפעלה הראשונה נוצר מסד נתונים מקומי (SQLite) עם 679 פרויקטים מדומים, מינואר 2025 ועד פברואר 2027, ושמונה חבילות.
 
-Tests prove the deterministic parts (parsing, dedup, limits, streaming, the tool loop with a scripted model). Evals prove the agent still behaves after a prompt, tool or model change. CI runs tests on every PR, and evals when the `ANTHROPIC_API_KEY` secret is set.
+שאלות לנסות:
 
-## Deploy on Railway
+1. כמה פרויקטים היו לנו בדצמבר 2026?
+2. איזה שירות הכניס הכי הרבה ברבעון השלישי של 2026?
+3. כמה עולה הפקת פרסומת?
+4. לצרף צילום מסך מתוך התיקייה evals/screenshots, ולבקש לרשום את הפנייה.
 
-The short version follows; the full walkthrough for macOS, Linux and Windows, with every variable and secret, the CLI commands, the dashboard path, day-two operations and troubleshooting, is [docs/deploy-railway.md](docs/deploy-railway.md).
+## בדיקות והערכות
 
-1. **Repo.** Push this folder to a private GitHub repo. Create the issues with `scripts/create_issues.sh` if you want the board (a bash script: on Windows, run it from Git Bash).
-2. **Project and services.** With the CLI (`brew install railway` on macOS, `scoop install railway` on Windows): `railway login`, `railway init --name bakery-copilot`, `railway add --database postgres`, then `railway add --service web --repo <owner>/bakery-copilot --branch main` and the same with `--service digest`. Railway's GitHub app needs access to the repo (Railway → Account Settings → Integrations → GitHub), or builds from GitHub fail with "repository not accessible".
-3. **Settings from code.** Once: `npm install --prefix .railway`. Then from the repo root `railway config plan` and `railway config apply`: `.railway/railway.ts` sets both start commands, the `/health` check, restart policies and the digest's cron schedule (`30 4 * * *`, UTC; 07:30 Israel in summer, 06:30 in winter). Railpack builds from `requirements.txt` with the Python version in `.python-version`, no Dockerfile.
-4. **Variables** on the web service: `APP_ENV=production`, `APP_PASSWORD`, `APP_SECRET` (`openssl rand -hex 32`, or the PowerShell generator in the guide), `ANTHROPIC_API_KEY`, `DATABASE_URL` as a reference to `${{Postgres.DATABASE_URL}}`, `MODEL=claude-opus-5-5`, `DAILY_CAP_USD=3.00`, `CRON_SECRET`, optionally `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (see Telegram below), `TIMEZONE=Asia/Jerusalem`. Redeploy.
-5. **Digest variables.** The digest service references the web service's values: `APP_ENV=${{web.APP_ENV}}`, and the same for `APP_PASSWORD`, `APP_SECRET`, `ANTHROPIC_API_KEY`, `CRON_SECRET`, `MODEL` and `TIMEZONE`, plus `DATABASE_URL=${{Postgres.DATABASE_URL}}`. Add `TELEGRAM_BOT_TOKEN=${{web.TELEGRAM_BOT_TOKEN}}` and `TELEGRAM_CHAT_ID=${{web.TELEGRAM_CHAT_ID}}` so the digest reaches Telegram (or `DIGEST_WEBHOOK_URL` for a Slack-style webhook). The service runs for seconds and exits.
+הבדיקות האוטומטיות רצות עם מודל מדומה. הן לוקחות שניות, ולא צריך בשבילן מפתח:
 
-**Telegram.** In Telegram, open @BotFather, send `/newbot`, pick a name, and copy the token into `.env` as `TELEGRAM_BOT_TOKEN` (never into chat or Git). Send your new bot any message, then open `https://api.telegram.org/bot<token>/getUpdates` in your own browser: the number after `"chat":{"id":` is `TELEGRAM_CHAT_ID`. Test with `python -m app.digest`; it prints the digest and `[sent: telegram]`.
-6. **First check.** Open the URL, sign in, ask a sales question, attach an invoice. `GET /health` must be 200. Then run through spec.md §7.
+```powershell
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python -m pytest -q
+```
 
-Deploy on push to `main` is on by default. Rollback is Deployments → previous deploy → Redeploy.
+ההרצה האחרונה הסתיימה ב-107 בדיקות שעברו. בדיקות הדפדפן שבתיקייה tests/ui מדלגות אם אין דפדפן מתאים. אפשר להתקין אחד בפקודה הזאת:
 
-## Cost (as of October 2026)
+```powershell
+.venv\Scripts\python -m playwright install chromium
+```
 
-| Item | Estimate |
+ההערכות (evals) רצות מול המודל האמיתי, ולכן הן עולות כסף. יש בהן 21 מקרים, וכל הרצה מוסיפה שורה לקובץ evals/history.csv:
+
+```powershell
+.venv\Scripts\python -m evals.run
+```
+
+ההבדל בין השתיים: הבדיקות מוכיחות שהחלקים הקבועים עובדים, כמו כללי הפניות, המגבלות והזרימה. ההערכות מוכיחות שהסוכן עדיין מתנהג נכון אחרי שינוי בהנחיות, בכלים או במודל. התוצאה האחרונה הייתה 21 מתוך 21 על אופוס (Opus).
+
+בגיטהאב (GitHub) רצות הבדיקות בכל בקשת מיזוג (Pull Request), ומיזוג לענף הראשי אפשרי רק אם הן עוברות. בנוסף, תהליך מתוזמן פונה כל 15 דקות לכתובת הבריאות של האתר בענן, ונכשל אם היא לא עונה.
+
+## פריסה בריילווי
+
+המדריך המלא, עם כל המשתנים, הפקודות והתקלות, נמצא בקובץ:
+
+```
+docs/deploy-railway.md
+```
+
+בקצרה:
+
+1. בריילווי יש פרויקט אחד עם שלושה שירותים: האתר (web), סיכום הבוקר (digest) ומסד הנתונים (Postgres).
+2. ההגדרות של השירותים כתובות בקוד, בקובץ railway.ts שבתיקייה railway., ומוחלות בשתי פקודות:
+
+```powershell
+railway config plan
+railway config apply
+```
+
+3. סיכום הבוקר מתוזמן לשעה 05:00 בשעון אוניברסלי (UTC). זו השעה 07:00 בישראל בחורף, ו-08:00 בקיץ.
+4. המשתנים נשמרים בשירות האתר. שירות הסיכום מפנה אליהם, כדי שלכל ערך יהיה מקור אחד.
+5. כל מיזוג לענף הראשי נפרס אוטומטית.
+6. בדיקה ראשונה אחרי פריסה: הכתובת health/ צריכה להחזיר 200, ואחר כך מריצים את שתים עשרה הבדיקות שבסעיף 7 של האפיון.
+
+## טלגרם
+
+סיכום הבוקר נשלח דרך בוט בטלגרם. כך מכינים אותו:
+
+1. בטלגרם פותחים את הבוט הרשמי ליצירת בוטים, BotFather.
+2. שולחים לו את הפקודה newbot/, ובוחרים שם לבוט.
+3. מעתיקים את המפתח שהוא נותן לקובץ הסודות המקומי, למשתנה TELEGRAM_BOT_TOKEN. את המפתח לא מדביקים בצ'אט ולא מכניסים לגיט.
+4. שולחים לבוט החדש הודעה כלשהי.
+5. בדפדפן שלכם פותחים את הכתובת שלמטה, אחרי שמחליפים את המילה token במפתח עצמו.
+6. המספר שאחרי "chat":{"id": הוא מזהה הצ'אט, והוא נכנס למשתנה TELEGRAM_CHAT_ID.
+
+```
+https://api.telegram.org/bot<token>/getUpdates
+```
+
+בדיקה במחשב: הפקודה שלמטה מדפיסה את הסיכום ושולחת אותו. בסוף הפלט מופיעה השורה [sent: telegram].
+
+```powershell
+.venv\Scripts\python -m app.digest
+```
+
+בענן, שני המשתנים נשמרים בשירות האתר, ושירות הסיכום מפנה אליהם.
+
+## עלות
+
+| פריט | הערכה |
 |---|---|
-| Railway web service (0.05–0.1 vCPU, ~200 MB) | $3–4 / month |
-| Railway Postgres (small, 1 GB) | $1–2 / month |
-| Cron service (seconds a day) | cents |
-| **Railway total** | **$4–6 / month**, inside the Hobby plan's $5 most months |
-| Claude, 300 turns a day with history (Opus 5.5) | ~$18 / month; Sonnet 5.5 ~$9 |
+| שירות האתר בריילווי | 3 עד 4 דולר בחודש (הערכה מהתבנית) |
+| מסד הנתונים בריילווי | 1 עד 2 דולר בחודש (הערכה מהתבנית) |
+| שירות הסיכום | סנטים, כי הוא רץ שניות ביום |
+| המודל | עד 2 דולר ביום, לפי התקרה (DAILY_CAP_USD) |
 
-The model is the bill. `HISTORY_LIMIT`, `MODEL_EFFORT` and prompt caching are the three levers; `DAILY_CAP_USD` is the brake.
+המודל הוא עיקר החשבון. שתים עשרה הבדיקות של האפיון, שכללו עשר הודעות בענן, עלו 0.20 דולר. התקרה היומית עוצרת את הצ'אט כשמגיעים אליה.
 
-## Layout
+## מבנה הריפו
 
 ```
-app/            backend: main.py (API), agent.py (loop), tools/, db.py, auth.py, limits.py, costs.py, digest.py
-app/prompts/    system.md — the agent's job description
-static/         the chat UI (plain HTML, CSS, JS)
-data/           bakery_sales.csv (read-only dataset), suppliers.csv
-tests/          pytest, model mocked
-evals/          cases.yaml, run.py, history.csv
-docs/           tickets.md, watch.md, deploy-railway.md
+app/            השרת: main.py, agent.py, tools/, db.py, auth.py, limits.py, costs.py, digest.py, admin.py
+app/prompts/    system.md, ההנחיות לסוכן
+static/         המסך: HTML, CSS ו-JavaScript
+data/           projects.csv ו-packages.csv, נתונים מדומים לקריאה בלבד
+scripts/        generate_data.py, make_screenshots.py, create_issues.sh
+tests/          בדיקות עם מודל מדומה
+evals/          cases.yaml, run.py, history.csv, screenshots/
+docs/           tickets.md, deploy-railway.md, lessons-learned.md, watch.md
+.railway/       railway.ts, ההגדרות של ריילווי בקוד
 ```
